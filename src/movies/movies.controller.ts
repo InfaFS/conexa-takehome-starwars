@@ -87,7 +87,7 @@ export class MoviesController {
   @ApiOperation({
     summary: 'Actualizar una película',
     description:
-      'Permiso: `movies:update`. Editar una película de SWAPI la excluye de la sincronización (`syncLocked = true`), salvo que se envíe `syncLocked` explícitamente.',
+      'Permiso: `movies:update`. Para que la sincronización con SWAPI no sobrescriba la edición, enviar `syncLocked: true`; si se omite, el bloqueo queda como estaba.',
   })
   @MovieIdParam()
   @ApiOkResponse({ type: MovieResponseDto })

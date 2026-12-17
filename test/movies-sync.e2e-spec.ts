@@ -59,13 +59,28 @@ describe('Sincronización con SWAPI (e2e)', () => {
     expect((await byExternalId('1'))?.title).toBe('A New Hope');
   });
 
-  it('editar una película de SWAPI la bloquea y el sync no pisa la edición', async () => {
+  it('editar sin bloquear: la próxima sincronización sobrescribe la edición', async () => {
     const movie = (await byExternalId('2'))!;
     const { body: edited } = await ctx
       .http()
       .patch(`/movies/${movie.id}`)
       .set('authorization', admin)
-      .send({ title: 'Corregida por un admin' })
+      .send({ title: 'Editada sin bloquear' })
+      .expect(200);
+    expect(edited.syncLocked).toBe(false);
+
+    const { body } = await sync().expect(200);
+    expect(body).toMatchObject({ updated: 1, skippedLocked: 0 });
+    expect((await byExternalId('2'))?.title).toBe('Film 2');
+  });
+
+  it('editar con syncLocked: true bloquea la película y el sync no pisa la edición', async () => {
+    const movie = (await byExternalId('2'))!;
+    const { body: edited } = await ctx
+      .http()
+      .patch(`/movies/${movie.id}`)
+      .set('authorization', admin)
+      .send({ title: 'Corregida por un admin', syncLocked: true })
       .expect(200);
     expect(edited.syncLocked).toBe(true);
 
@@ -77,6 +92,17 @@ describe('Sincronización con SWAPI (e2e)', () => {
     const { body } = await sync().expect(200);
     expect(body).toMatchObject({ skippedLocked: 1 });
     expect((await byExternalId('2'))?.title).toBe('Corregida por un admin');
+  });
+
+  it('una edición posterior sin syncLocked mantiene el bloqueo', async () => {
+    const movie = (await byExternalId('2'))!;
+    const { body: edited } = await ctx
+      .http()
+      .patch(`/movies/${movie.id}`)
+      .set('authorization', admin)
+      .send({ director: 'Otro director' })
+      .expect(200);
+    expect(edited.syncLocked).toBe(true);
   });
 
   it('al desbloquearla vuelve a sincronizarse', async () => {

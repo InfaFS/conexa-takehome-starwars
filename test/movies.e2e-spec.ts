@@ -182,7 +182,7 @@ describe('Movies (e2e)', () => {
         title: 'Rogue One: A Star Wars Story',
         director: 'Gareth Edwards',
       });
-      // Creada a mano: editarla no la bloquea.
+      // El bloqueo solo cambia si se envía syncLocked.
       expect(body.syncLocked).toBe(false);
 
       await ctx

@@ -111,7 +111,8 @@ export class UpdateMovieDto {
   @ApiPropertyOptional({
     description:
       'Excluye (`true`) o reincorpora (`false`) la película en la sincronización con SWAPI. ' +
-      'Si se omite y la película viene de SWAPI, editarla la bloquea automáticamente.',
+      'Si se omite, el bloqueo queda como estaba: editar una película de SWAPI sin bloquearla ' +
+      'implica que la próxima sincronización la sobrescriba.',
   })
   @IfPresent()
   @IsBoolean()

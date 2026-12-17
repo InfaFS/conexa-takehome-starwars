@@ -309,7 +309,7 @@
                 ]
             },
             "patch": {
-                "description": "Permiso: `movies:update`. Editar una pel\u00edcula de SWAPI la excluye de la sincronizaci\u00f3n (`syncLocked = true`), salvo que se env\u00ede `syncLocked` expl\u00edcitamente.",
+                "description": "Permiso: `movies:update`. Para que la sincronizaci\u00f3n con SWAPI no sobrescriba la edici\u00f3n, enviar `syncLocked: true`; si se omite, el bloqueo queda como estaba.",
                 "operationId": "MoviesController_update",
                 "parameters": [
                     {
@@ -906,7 +906,7 @@
                     },
                     "syncLocked": {
                         "type": "boolean",
-                        "description": "Excluye (`true`) o reincorpora (`false`) la pel\u00edcula en la sincronizaci\u00f3n con SWAPI. Si se omite y la pel\u00edcula viene de SWAPI, editarla la bloquea autom\u00e1ticamente."
+                        "description": "Excluye (`true`) o reincorpora (`false`) la pel\u00edcula en la sincronizaci\u00f3n con SWAPI. Si se omite, el bloqueo queda como estaba: editar una pel\u00edcula de SWAPI sin bloquearla implica que la pr\u00f3xima sincronizaci\u00f3n la sobrescriba."
                     }
                 }
             },

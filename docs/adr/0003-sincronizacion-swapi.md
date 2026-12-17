@@ -28,7 +28,10 @@ Dicho de otra forma: **toda película de SWAPI que no esté bloqueada ni borrada
 - `sync_locked = true` significa "no tocar esta película" (por ejemplo, para conservar correcciones manuales).
 - `deleted_at` con fecha significa "la película fue borrada". Borrar **no** modifica `sync_locked`. Si la película se restaura (`deleted_at = NULL`) y no está bloqueada, vuelve a sincronizarse normalmente. **Por ahora no hay API para restaurar**: se hace directamente en la base.
 
-**Bloqueo automático al editar:** cuando un admin edita, desde la API, una película que proviene de SWAPI (`external_id` con valor), se marca `sync_locked = true` en la misma operación. Así la sincronización nunca pisa una corrección manual. Para que vuelva a sincronizarse, el admin envía `sync_locked = false` explícitamente.
+**Bloqueo explícito al editar:** el bloqueo es una decisión del admin en cada edición, no un efecto automático. En `PATCH /movies/:id` se envía `syncLocked`:
+- `syncLocked: true`: la película queda bloqueada y la sincronización no pisa la edición.
+- `syncLocked: false`: se desbloquea y vuelve a sincronizarse.
+- Si se omite, el bloqueo queda como estaba (semántica de `PATCH`). En una película no bloqueada, eso significa que **la próxima sincronización sobrescribe la edición** con los datos de SWAPI.
 
 **Películas que desaparecen de SWAPI:** las filas con `external_id` que ya no aparecen en la respuesta **no se modifican ni se borran**. Borrar datos a partir de un cambio en un sistema externo es riesgoso; se informan en el resultado (`missingInSource`).
 
@@ -71,7 +74,7 @@ Solo puede haber una sincronización en curso. Como la aplicación corre en una 
 ## Alternativas consideradas
 
 - **Proxy a SWAPI en cada request:** sin datos propios no habría CRUD ni control de acceso sobre el catálogo, y la disponibilidad de la API dependería de SWAPI.
-- **Que editar no bloquee automáticamente:** obliga al admin a acordarse de bloquear cada película que corrige; si se olvida, el próximo sync pisa su edición sin aviso.
+- **Bloquear automáticamente al editar** (decisión inicial, reemplazada): protegía las correcciones sin que el admin tuviera que pensarlo, pero no permitía hacer un cambio temporal que el sync después restaure, y ocultaba el bloqueo detrás de un efecto secundario. Con el bloqueo explícito, el admin decide en cada edición; el costo es que, si se olvida de enviar `syncLocked: true`, el próximo sync pisa su edición.
 - **Que borrar una película también la bloquee:** unifica los dos conceptos, pero impide restaurar una película y que vuelva a sincronizarse sin un segundo paso. Se mantienen independientes.
 - **Upsert directo con `INSERT ... ON CONFLICT DO UPDATE`:** es más corto, pero la regla de ignorar las películas bloqueadas o borradas queda escondida en SQL y es más difícil de testear. Calcular la diferencia en memoria deja la lógica explícita y testeable.
 - **Borrar las películas que desaparecen de SWAPI:** se descarta por riesgo de pérdida de datos.

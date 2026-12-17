@@ -119,7 +119,7 @@ Los errores siempre tienen el mismo formato:
 Por endpoint (`POST /movies/sync`), por **cron** (`SYNC_CRON`, por defecto todos los días a las 03:00 UTC) y al arrancar (`SYNC_ON_STARTUP`). Reglas ([ADR 0003](docs/adr/0003-sincronizacion-swapi.md)):
 
 - Toda película de SWAPI que no esté **bloqueada** (`syncLocked`) ni **borrada** existe en la base y coincide con SWAPI: se crea o se actualiza.
-- **Editar** una película de SWAPI la bloquea automáticamente, así el sync no pisa la corrección. Se desbloquea enviando `syncLocked: false`.
+- **El bloqueo es explícito:** al editar una película (`PATCH /movies/:id`) se envía `syncLocked: true` para que el sync no pise la corrección. Si se edita sin bloquearla, el próximo sync la sobrescribe con los datos de SWAPI. Si se omite `syncLocked`, el bloqueo queda como estaba, y se desbloquea con `syncLocked: false`.
 - Una película **borrada** no se revive.
 - Las películas que desaparecen de SWAPI no se tocan, y las creadas a mano nunca se modifican.
 - Se aplica en una transacción. Si SWAPI falla (con timeout y reintentos con backoff), no se modifica nada y el endpoint responde `502`. Si ya hay un sync en curso, responde `409`.

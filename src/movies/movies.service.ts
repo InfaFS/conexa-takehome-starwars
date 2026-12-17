@@ -47,8 +47,9 @@ export class MoviesService {
   }
 
   /**
-   * Editar una película que viene de SWAPI la bloquea para la sincronización
-   * (ADR 0003), salvo que el admin envíe `syncLocked` explícitamente.
+   * Actualización parcial. El bloqueo para la sincronización es explícito
+   * (ADR 0003): solo cambia si el admin envía `syncLocked`. Si edita una
+   * película de SWAPI sin bloquearla, la próxima sincronización la sobrescribe.
    */
   async update(id: string, dto: UpdateMovieDto): Promise<Movie> {
     const changes: MovieChanges = Object.fromEntries(
@@ -58,14 +59,9 @@ export class MoviesService {
       throw new BadRequestException('Enviá al menos un campo para actualizar');
     }
 
-    const existing = await this.findOne(id);
-    if (changes.syncLocked === undefined && existing.externalId !== null) {
-      changes.syncLocked = true;
-    }
-
     const updated = await this.repository.update(id, changes);
     if (!updated) {
-      // Se borró entre la lectura y la escritura.
+      // No existe o está borrada: por las dudas, que tampoco quede en la caché.
       this.cache.delete(id);
       throw new NotFoundException('Película no encontrada');
     }
