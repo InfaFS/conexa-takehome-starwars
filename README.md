@@ -1,0 +1,202 @@
+# Star Wars Movies API
+
+API REST en **NestJS** para gestionar un catálogo de películas, con datos sincronizados desde la API pública de Star Wars ([SWAPI](https://www.swapi.tech)). Incluye autenticación con **JWT**, autorización por **roles y permisos guardados en la base** (editables en runtime), caché en memoria, sincronización con SWAPI por endpoint y cron, tests unitarios y e2e, y documentación con **Swagger**.
+
+> Las decisiones de diseño, con su motivación y las alternativas descartadas, están en [`docs/adr/`](docs/adr/README.md).
+
+---
+
+## Inicio rápido
+
+Requisitos: **Docker** con Docker Compose y **make**. Node solo hace falta para desarrollar fuera de Docker.
+
+```bash
+make up      # crea el .env, construye la imagen y levanta API + Postgres + Adminer
+```
+
+| Servicio | URL |
+|---|---|
+| API | http://localhost:3000 |
+| **Swagger (documentación)** | **http://localhost:3000/docs** |
+| Contrato OpenAPI (JSON) | http://localhost:3000/docs-json · también en [`docs/openapi.json`](docs/openapi.json), importable en Postman |
+| Adminer (cliente web de la base) | http://localhost:8080. Servidor `db`, usuario/contraseña/base `starwars` |
+
+Al arrancar, la API:
+1. aplica las migraciones (esquema, roles y permisos),
+2. crea el **usuario administrador** definido en el `.env`,
+3. **sincroniza las películas de SWAPI** en segundo plano, así que el catálogo no arranca vacío.
+
+**Credenciales del admin** (de `.env.example`): `admin@starwars.com` / `Admin12345!`
+
+Otros comandos (`make help` muestra la lista completa):
+
+| Comando | Qué hace |
+|---|---|
+| `make up` / `make down` | Levanta / baja el entorno (los datos se conservan) |
+| `make logs` | Logs de la API |
+| `make clean` | Baja todo y **borra los datos** |
+| `make test` | Lint + tests unitarios + e2e, **todo dentro de Docker** |
+| `make test-unit` / `make test-e2e` / `make test-cov` | Tests con Node local (los e2e levantan un Postgres efímero) |
+| `make dev` | Postgres en Docker y la API local en modo watch |
+| `make psql` | Consola SQL en la base |
+| `make openapi` | Regenera `docs/openapi.json` |
+
+---
+
+## Cómo probarla
+
+### Con Swagger
+1. Abrir http://localhost:3000/docs.
+2. `POST /auth/login` con las credenciales del admin, o registrar un usuario regular con `POST /auth/signup` y loguearse con él.
+3. Copiar el `accessToken`, apretar **Authorize** y pegarlo.
+
+### Con curl
+
+```bash
+# Registrar un usuario regular y loguearse
+curl -s -X POST localhost:3000/auth/signup -H 'content-type: application/json' \
+  -d '{"email":"luke@rebellion.org","password":"MayTheForce1"}'
+REGULAR=$(curl -s -X POST localhost:3000/auth/login -H 'content-type: application/json' \
+  -d '{"email":"luke@rebellion.org","password":"MayTheForce1"}' | jq -r .accessToken)
+
+# Token del admin
+ADMIN=$(curl -s -X POST localhost:3000/auth/login -H 'content-type: application/json' \
+  -d '{"email":"admin@starwars.com","password":"Admin12345!"}' | jq -r .accessToken)
+
+curl -s localhost:3000/movies -H "authorization: Bearer $REGULAR"              # listar
+curl -s localhost:3000/movies/<id> -H "authorization: Bearer $REGULAR"         # detalle (solo regulares)
+curl -s -X POST localhost:3000/movies/sync -H "authorization: Bearer $ADMIN"   # sincronizar (solo admin)
+curl -s -X POST localhost:3000/movies -H "authorization: Bearer $ADMIN" -H 'content-type: application/json' \
+  -d '{"title":"Rogue One","director":"Gareth Edwards","producer":"Kathleen Kennedy","releaseDate":"2016-12-16"}'
+```
+
+---
+
+## Endpoints
+
+| Método | Ruta | Acceso | Descripción |
+|---|---|---|---|
+| POST | `/auth/signup` | público | Registro. Siempre crea usuarios `REGULAR` |
+| POST | `/auth/login` | público | Login: devuelve el JWT |
+| GET | `/auth/me` | autenticado | Usuario actual, con su rol y permisos |
+| GET | `/movies` | `movies:list` | Listado de películas |
+| GET | `/movies/:id` | `movies:read` | Detalle: **solo usuarios regulares** |
+| POST | `/movies` | `movies:create` | Crear película: solo admin |
+| PATCH | `/movies/:id` | `movies:update` | Actualizar película: solo admin |
+| DELETE | `/movies/:id` | `movies:delete` | Eliminar película (soft delete): solo admin |
+| POST | `/movies/sync` | `movies:sync` | Sincronizar con SWAPI: solo admin |
+| GET | `/health` · `/ready` | público | Liveness · readiness (verifica la base) |
+
+Los errores siempre tienen el mismo formato:
+
+```json
+{ "statusCode": 403, "error": "FORBIDDEN", "message": "...", "path": "/movies/...", "timestamp": "..." }
+```
+
+---
+
+## Autenticación y autorización
+
+- **JWT** (HS256) que lleva **solo el id del usuario**. En cada request se resuelven el usuario actual, su rol y los permisos de ese rol, así que cambiarle el rol a alguien o eliminarlo tiene efecto sin esperar a que venza el token.
+- **Permisos, no roles:** los endpoints exigen permisos (`@RequirePermissions('movies:create')`), y la asignación de permisos a cada rol vive en la base (`role_permissions`). Para **cambiar accesos en runtime, sin redeploy**, alcanza con editar esa tabla, por ejemplo desde Adminer o con `make psql`:
+
+  ```sql
+  -- Darle al admin acceso al detalle de las películas
+  INSERT INTO role_permissions (role_id, permission_id)
+  SELECT r.id, p.id FROM roles r, permissions p
+  WHERE r.name = 'ADMIN' AND p.code = 'movies:read';
+  ```
+
+  El cambio se aplica en hasta 60 segundos (`AUTH_CACHE_TTL`; con `0` se aplica de inmediato). Ver [ADR 0002](docs/adr/0002-cache-en-memoria.md).
+- **Cerrado por defecto:** toda ruta exige autenticación salvo las marcadas `@Public()`, y una ruta autenticada que no declara permisos responde `403`.
+- **Login sin filtración de información:** un email inexistente y una contraseña incorrecta responden igual y tardan lo mismo.
+- Contraseñas con **scrypt**, **rate limiting** más estricto en signup/login, **helmet** y CORS configurable.
+
+---
+
+## Sincronización con SWAPI
+
+Por endpoint (`POST /movies/sync`), por **cron** (`SYNC_CRON`, por defecto todos los días a las 03:00 UTC) y al arrancar (`SYNC_ON_STARTUP`). Reglas ([ADR 0003](docs/adr/0003-sincronizacion-swapi.md)):
+
+- Toda película de SWAPI que no esté **bloqueada** (`syncLocked`) ni **borrada** existe en la base y coincide con SWAPI: se crea o se actualiza.
+- **Editar** una película de SWAPI la bloquea automáticamente, así el sync no pisa la corrección. Se desbloquea enviando `syncLocked: false`.
+- Una película **borrada** no se revive.
+- Las películas que desaparecen de SWAPI no se tocan, y las creadas a mano nunca se modifican.
+- Se aplica en una transacción. Si SWAPI falla (con timeout y reintentos con backoff), no se modifica nada y el endpoint responde `502`. Si ya hay un sync en curso, responde `409`.
+
+El endpoint devuelve un resumen:
+
+```json
+{ "created": 6, "updated": 0, "unchanged": 0, "skippedLocked": 0, "skippedDeleted": 0, "missingInSource": 0 }
+```
+
+---
+
+## Tests
+
+```bash
+make test        # todo en Docker: lint + unitarios + e2e
+```
+
+- **Unitarios** (`src/**/*.spec.ts`): lógica de negocio y casos borde: guards de autenticación y permisos, caché (TTL, recargas concurrentes, contador de versión), cálculo del plan de sincronización, cliente de SWAPI (reintentos, validación), servicios y configuración.
+- **E2E** (`test/*.e2e-spec.ts`): la aplicación completa contra un **Postgres real**, con SWAPI reemplazado por un fake. Cubren la matriz de acceso por rol (401/403 en cada endpoint), el CRUD, las validaciones, el soft delete, los cambios de permisos en runtime y todas las reglas del sync.
+- **CI:** GitHub Actions corre lint, formato, build y ambas suites en cada push ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
+
+Los tests usan **Vitest**, el runner por defecto de NestJS 12, con una API compatible con Jest.
+
+---
+
+## Arquitectura
+
+```
+src/
+├── config/          variables de entorno validadas con zod al arrancar
+├── database/        TypeORM, migraciones y seed del admin
+├── common/          SnapshotCache, filtro de errores, hashing, decoradores
+├── health/          /health y /ready
+├── users/           entidad y repositorio de usuarios
+├── authorization/   roles, permisos, PermissionsGuard y cachés de autorización
+├── auth/            signup, login, JWT y guard de autenticación
+├── movies/          CRUD de películas y caché del catálogo
+├── swapi/           adapter HTTP de SWAPI
+└── movies-sync/     plan de sincronización (función pura), servicio, endpoint y cron
+```
+
+- Módulos por dominio y capas **controller → service → repository**. Los controllers solo traducen HTTP.
+- La sincronización depende de un **puerto** (`MoviesSource`); SWAPI es un adapter intercambiable, y en los tests se usa un fake.
+- La lógica crítica son **funciones puras** (el plan de sincronización), testeables sin base ni red.
+
+| ADR | Tema |
+|---|---|
+| [0001](docs/adr/0001-base-de-datos.md) | PostgreSQL + TypeORM, esquema, índices y modelo de permisos |
+| [0002](docs/adr/0002-cache-en-memoria.md) | Caché en memoria de películas y autorización |
+| [0003](docs/adr/0003-sincronizacion-swapi.md) | Reglas de sincronización con SWAPI |
+| [0004](docs/adr/0004-arquitectura-y-herramientas.md) | Arquitectura y herramientas |
+
+---
+
+## Configuración
+
+Todas las variables están en [`.env.example`](.env.example) (`make up` lo copia a `.env`). Las más relevantes:
+
+| Variable | Default | Descripción |
+|---|---|---|
+| `JWT_SECRET` | — | Secreto del JWT (mínimo 32 caracteres) |
+| `JWT_EXPIRES_IN` | `1h` | Vigencia del token |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | — | Admin creado al arrancar, si no existe |
+| `AUTH_CACHE_TTL` | `60` | TTL (s) de la caché de autorización; `0` la desactiva |
+| `MOVIES_CACHE_TTL` | `300` | TTL (s) de la caché de películas |
+| `SYNC_CRON_ENABLED` / `SYNC_CRON` | `true` / `0 3 * * *` | Cron de sincronización (UTC) |
+| `SYNC_ON_STARTUP` | `false` (`true` en el `.env.example`) | Sincronizar al arrancar |
+| `SWAPI_TIMEOUT_MS` / `SWAPI_RETRIES` | `10000` / `2` | Timeout y reintentos hacia SWAPI |
+| `THROTTLE_LIMIT` / `THROTTLE_AUTH_LIMIT` | `100` / `10` | Requests por minuto por IP (general / signup y login) |
+
+---
+
+## Supuestos e interpretación de la consigna
+
+- **Detalle de película solo para usuarios regulares:** se respeta al pie de la letra, así que el admin recibe `403`. Como los permisos viven en la base, darle acceso es un `INSERT` (ver arriba).
+- **Listado de películas:** requiere estar autenticado (permiso `movies:list`, que tienen ambos roles).
+- **Un rol por usuario.** El signup siempre asigna `REGULAR`; el primer admin sale del seed.
+- **Una sola instancia:** las cachés, el lock del sync y el cron viven en memoria. Los ADR describen qué cambiaría con varias instancias.
+- **Por ahora no hay API** para gestionar roles y permisos ni para restaurar películas borradas: se hace directamente en la base.
