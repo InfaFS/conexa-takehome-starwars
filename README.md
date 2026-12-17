@@ -132,6 +132,30 @@ El endpoint devuelve un resumen de lo que realmente se aplicó:
 
 ---
 
+## Easter eggs 🥚
+
+La consigna pedía ser creativo ([ADR 0005](docs/adr/0005-easter-eggs.md)). Ninguno de los dos modifica el módulo `movies`.
+
+**Comentarios Jedi y Sith.** Hay dos roles más, `JEDI` y `SITH`. Leen como un `REGULAR` y además tienen el permiso `movies:jedi-commentary` o `movies:sith-commentary`. Con uno de esos permisos, `GET /movies` y `GET /movies/:id` **no usan la base**: devuelven la saga completa (9 episodios) desde memoria, con un campo `comment` en el tono de la facción.
+
+| Email | Contraseña | Rol |
+|---|---|---|
+| `luke@skywalker.com` | `IAmAJedi1!` | JEDI |
+| `yoda@dagobah.com` | `DoOrDoNot1!` | JEDI |
+| `anakin@skywalker.com` | `IHateSand1!` | SITH |
+
+```json
+{ "id": "5a6a0000-0000-4000-8000-000000000005", "title": "The Empire Strikes Back", "episodeId": 5,
+  "releaseDate": "1980-05-17", "director": "Irvin Kershner",
+  "comment": "I am your father. Best plot twist in the galaxy, and I delivered it myself." }
+```
+
+Lo decide un **interceptor** (`ForceCommentaryInterceptor`) que mira el **permiso**, no el rol, después de que corren los guards. Si a `REGULAR` le das `movies:sith-commentary` desde la base, todos los regulares ven la versión Sith. Si alguien tiene los dos permisos, gana Sith.
+
+**HoloNet.** Tres crons loguean transmisiones de la saga con el contexto `HoloNet`: trilogía original (cada 15 min), precuelas (cada 20 min) y era Disney (cada hora, con la opinión editorial de que no es lo mismo). Al arrancar se emite una, para verla sin esperar: `make logs`.
+
+---
+
 ## Tests
 
 ```bash
@@ -159,6 +183,8 @@ src/
 ├── auth/            signup, login, JWT, guard de autenticación, hashing y seed del admin
 ├── movies/          CRUD de películas, caché del catálogo, DTOs y mappers
 ├── swapi/           adapter HTTP de SWAPI
+├── holonet/         easter egg: logs periódicos de la saga
+├── easter-eggs/     easter egg: roles JEDI y SITH, interceptor de comentarios
 └── movies-sync/     plan de sincronización (función pura), servicio, endpoint y cron
 ```
 
@@ -173,6 +199,7 @@ src/
 | [0002](docs/adr/0002-cache-en-memoria.md) | Caché en memoria de películas y autorización |
 | [0003](docs/adr/0003-sincronizacion-swapi.md) | Reglas de sincronización con SWAPI |
 | [0004](docs/adr/0004-arquitectura-y-herramientas.md) | Arquitectura y herramientas |
+| [0005](docs/adr/0005-easter-eggs.md) | Easter eggs: HoloNet y comentarios Jedi/Sith |
 
 ---
 

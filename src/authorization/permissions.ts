@@ -13,6 +13,10 @@ export const Permission = {
   MoviesSync: 'movies:sync',
   /** Ver los metadatos de sincronización (externalId, syncLocked) en el listado. */
   MoviesSyncMetadata: 'movies:sync-metadata',
+  /** Easter egg (ADR 0005): leer la saga con comentarios Jedi. */
+  MoviesJediCommentary: 'movies:jedi-commentary',
+  /** Easter egg (ADR 0005): leer la saga con comentarios Sith. */
+  MoviesSithCommentary: 'movies:sith-commentary',
 } as const;
 
 export type Permission = (typeof Permission)[keyof typeof Permission];
@@ -20,6 +24,8 @@ export type Permission = (typeof Permission)[keyof typeof Permission];
 export const Role = {
   Admin: 'ADMIN',
   Regular: 'REGULAR',
+  Jedi: 'JEDI',
+  Sith: 'SITH',
 } as const;
 
 export type Role = (typeof Role)[keyof typeof Role];

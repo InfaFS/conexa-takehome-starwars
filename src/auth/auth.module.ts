@@ -7,6 +7,7 @@ import { AppConfigService } from '../config/app-config.service.js';
 import { UsersModule } from '../users/users.module.js';
 import { AuthController } from './auth.controller.js';
 import { AdminSeeder } from './admin.seeder.js';
+import { UserSeeder } from './user-seeder.js';
 import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 import { UserAuthCache } from './user-auth.cache.js';
@@ -36,8 +37,9 @@ import { UserAuthCache } from './user-auth.cache.js';
     JwtAuthGuard,
     UserAuthCache,
     PasswordHasher,
+    UserSeeder,
     AdminSeeder,
   ],
-  exports: [JwtAuthGuard],
+  exports: [JwtAuthGuard, UserSeeder],
 })
 export class AuthModule {}

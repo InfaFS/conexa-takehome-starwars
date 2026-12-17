@@ -4,10 +4,8 @@ import {
   type OnApplicationBootstrap,
 } from '@nestjs/common';
 import { Role } from '../authorization/permissions.js';
-import { RolesRepository } from '../authorization/roles.repository.js';
-import { PasswordHasher } from './password-hasher.js';
 import { AppConfigService } from '../config/app-config.service.js';
-import { UsersRepository } from '../users/users.repository.js';
+import { UserSeeder } from './user-seeder.js';
 
 /**
  * Crea el usuario administrador al arrancar si `ADMIN_EMAIL` y
@@ -20,9 +18,7 @@ export class AdminSeeder implements OnApplicationBootstrap {
 
   constructor(
     private readonly config: AppConfigService,
-    private readonly users: UsersRepository,
-    private readonly roles: RolesRepository,
-    private readonly hasher: PasswordHasher,
+    private readonly seeder: UserSeeder,
   ) {}
 
   async onApplicationBootstrap(): Promise<void> {
@@ -34,20 +30,8 @@ export class AdminSeeder implements OnApplicationBootstrap {
       );
       return;
     }
-    if (await this.users.existsByEmail(email)) {
-      return;
-    }
-    const role = await this.roles.findByName(Role.Admin);
-    if (!role) {
-      throw new Error('No existe el rol ADMIN: ¿se aplicaron las migraciones?');
-    }
-    try {
-      await this.users.create(email, await this.hasher.hash(password), role);
+    if (await this.seeder.ensureUser(email, password, Role.Admin)) {
       this.logger.log(`Usuario administrador creado: ${email}`);
-    } catch (error) {
-      // Otro proceso lo creó en paralelo: no es un error.
-      if (await this.users.existsByEmail(email)) return;
-      throw error;
     }
   }
 }

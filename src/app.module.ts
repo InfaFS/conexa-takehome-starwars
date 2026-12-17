@@ -9,7 +9,9 @@ import { PermissionsGuard } from './authorization/permissions.guard.js';
 import { AppConfigService } from './config/app-config.service.js';
 import { AppConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
+import { EasterEggsModule } from './easter-eggs/easter-eggs.module.js';
 import { HealthModule } from './health/health.module.js';
+import { HolonetModule } from './holonet/holonet.module.js';
 import { MoviesModule } from './movies/movies.module.js';
 import { MoviesSyncModule } from './movies-sync/movies-sync.module.js';
 
@@ -34,6 +36,8 @@ import { MoviesSyncModule } from './movies-sync/movies-sync.module.js';
     MoviesModule,
     MoviesSyncModule,
     HealthModule,
+    HolonetModule,
+    EasterEggsModule,
   ],
   providers: [
     // Guards globales, en este orden: rate limit → autenticación → permisos.

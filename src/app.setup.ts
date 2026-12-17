@@ -19,6 +19,8 @@ API de gestión de películas de Star Wars, con datos sincronizados desde [SWAPI
 | \`movies:create\` / \`movies:update\` / \`movies:delete\` | ❌ | ✅ |
 | \`movies:sync\` | ❌ | ✅ |
 | \`movies:sync-metadata\` (ver \`externalId\` y \`syncLocked\` en el listado) | ❌ | ✅ |
+
+**Easter egg** 🥚: los roles \`JEDI\` y \`SITH\` tienen \`movies:list\` y \`movies:read\`, más \`movies:jedi-commentary\` o \`movies:sith-commentary\`. Con uno de esos permisos, \`GET /movies\` y \`GET /movies/:id\` devuelven la saga desde memoria con un campo extra \`comment\`. Usuarios: \`luke@skywalker.com\` / \`IAmAJedi1!\`, \`yoda@dagobah.com\` / \`DoOrDoNot1!\` (JEDI) y \`anakin@skywalker.com\` / \`IHateSand1!\` (SITH).
 `;
 
 /**

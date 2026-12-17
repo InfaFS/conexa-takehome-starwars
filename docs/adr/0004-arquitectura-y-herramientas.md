@@ -21,6 +21,8 @@ src/
 ├── auth/            sign-up, login, JWT, guard de autenticación, caché usuario → rol, hashing y seed del admin
 ├── movies/          entidad Movie, CRUD, MoviesCache, DTOs y mappers de presentación
 ├── swapi/           adapter HTTP de SWAPI (implementa el puerto MoviesSource)
+├── holonet/         easter egg: crons que loguean transmisiones de la saga
+├── easter-eggs/     easter egg: roles JEDI y SITH e interceptor de comentarios (ADR 0005)
 └── movies-sync/     cálculo de la diferencia, MoviesSyncService, endpoint y cron
 ```
 
@@ -32,6 +34,7 @@ Los módulos se organizan por dominio, no por tipo de archivo: cada uno expone s
 config, common  ←  database
 users  ←  authorization  ←  auth
 movies  ←  movies-sync  ←  swapi (adapter del puerto MoviesSource)
+movies, auth  ←  easter-eggs (interceptor global; movies no lo conoce)
 ```
 
 - `common` y `database` no importan nada del dominio. Cada módulo registra sus entidades con `TypeOrmModule.forFeature()` y la conexión usa `autoLoadEntities`.
