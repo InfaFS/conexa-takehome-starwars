@@ -7,12 +7,12 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { AuthenticatedUser } from '../auth/authenticated-user.js';
+import type { AuthenticatedUser } from '../users/authenticated-user.js';
 import {
   AUTHENTICATED_ONLY_KEY,
   IS_PUBLIC_KEY,
   REQUIRED_PERMISSIONS_KEY,
-} from '../common/decorators/auth.decorators.js';
+} from './access.decorators.js';
 import type { Permission } from './permissions.js';
 import { PermissionsProvider } from './permissions.provider.js';
 
@@ -55,9 +55,11 @@ export class PermissionsGuard implements CanActivate {
       throw new ForbiddenException('Acceso denegado');
     }
 
-    const user = context
-      .switchToHttp()
-      .getRequest<{ user?: AuthenticatedUser }>().user;
+    const request = context.switchToHttp().getRequest<{
+      user?: AuthenticatedUser;
+      permissions?: ReadonlySet<string>;
+    }>();
+    const user = request.user;
     if (!user) {
       throw new ForbiddenException('Acceso denegado');
     }
@@ -80,6 +82,9 @@ export class PermissionsGuard implements CanActivate {
         `No tenés permiso para realizar esta acción (${missing.join(', ')})`,
       );
     }
+    // Quedan disponibles para el handler (@CurrentPermissions()), por ejemplo
+    // para mostrar u ocultar campos según los permisos, sin volver a resolverlos.
+    request.permissions = granted;
     return true;
   }
 }

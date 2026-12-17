@@ -1,6 +1,6 @@
 import { registerDecorator, type ValidationOptions } from 'class-validator';
 
-/** Valida que un string `YYYY-MM-DD` sea una fecha real (rechaza `2026-02-30`). */
+/** Valida el formato `YYYY-MM-DD` y que sea una fecha real (rechaza `2026-02-30`). */
 export function IsCalendarDate(options?: ValidationOptions) {
   return (target: object, propertyName: string) =>
     registerDecorator({
@@ -8,7 +8,7 @@ export function IsCalendarDate(options?: ValidationOptions) {
       target: target.constructor,
       propertyName,
       options: {
-        message: `${propertyName} no es una fecha válida`,
+        message: `${propertyName} debe ser una fecha válida con formato YYYY-MM-DD`,
         ...options,
       },
       validator: {

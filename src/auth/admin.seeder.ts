@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { Role } from '../authorization/permissions.js';
 import { RolesRepository } from '../authorization/roles.repository.js';
-import { PasswordHasher } from '../common/security/password-hasher.js';
+import { PasswordHasher } from './password-hasher.js';
 import { AppConfigService } from '../config/app-config.service.js';
 import { UsersRepository } from '../users/users.repository.js';
 
@@ -42,7 +42,7 @@ export class AdminSeeder implements OnApplicationBootstrap {
       throw new Error('No existe el rol ADMIN: ¿se aplicaron las migraciones?');
     }
     try {
-      await this.users.create(email, await this.hasher.hash(password), role.id);
+      await this.users.create(email, await this.hasher.hash(password), role);
       this.logger.log(`Usuario administrador creado: ${email}`);
     } catch (error) {
       // Otro proceso lo creó en paralelo: no es un error.

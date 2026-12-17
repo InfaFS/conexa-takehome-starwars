@@ -4,6 +4,7 @@ import type { MoviesSyncRepository } from './movies-sync.repository.js';
 import {
   MoviesSyncService,
   SyncInProgressError,
+  summarize,
 } from './movies-sync.service.js';
 
 const film: ExternalMovie = {
@@ -26,7 +27,12 @@ describe('MoviesSyncService', () => {
     vi.resetAllMocks();
     source.fetchAll.mockResolvedValue([film]);
     repository.findAllSynced.mockResolvedValue([]);
-    repository.apply.mockResolvedValue(undefined);
+    repository.apply.mockResolvedValue({
+      created: 1,
+      updated: 0,
+      skippedLocked: 0,
+      skippedDeleted: 0,
+    });
     cache.refresh.mockResolvedValue(undefined);
     service = new MoviesSyncService(
       source as unknown as MoviesSource,
@@ -48,7 +54,9 @@ describe('MoviesSyncService', () => {
     source.fetchAll.mockRejectedValue(new Error('SWAPI caído'));
     await expect(service.sync('manual')).rejects.toThrow('SWAPI caído');
     expect(repository.apply).not.toHaveBeenCalled();
-    expect(service.isRunning).toBe(false);
+    // El lock se libera: la siguiente sincronización puede correr.
+    source.fetchAll.mockResolvedValue([film]);
+    await expect(service.sync('manual')).resolves.toMatchObject({ created: 1 });
   });
 
   it('rechaza una segunda sincronización mientras hay una en curso', async () => {
@@ -60,11 +68,40 @@ describe('MoviesSyncService', () => {
     await expect(service.sync('manual')).rejects.toThrow(SyncInProgressError);
     release([film]);
     await first;
-    expect(service.isRunning).toBe(false);
+    await expect(service.sync('manual')).resolves.toBeDefined();
   });
 
   it('si falla la recarga de la caché, la sincronización igual se considera aplicada', async () => {
     cache.refresh.mockRejectedValue(new Error('db caída'));
     await expect(service.sync('manual')).resolves.toMatchObject({ created: 1 });
+  });
+});
+
+describe('summarize', () => {
+  const planned = {
+    created: 1,
+    updated: 3,
+    unchanged: 2,
+    skippedLocked: 1,
+    skippedDeleted: 0,
+    missingInSource: 0,
+  };
+
+  it('reporta lo aplicado y no lo planificado', () => {
+    expect(
+      summarize(planned, {
+        created: 1,
+        updated: 1,
+        skippedLocked: 1,
+        skippedDeleted: 1,
+      }),
+    ).toEqual({
+      created: 1,
+      updated: 1,
+      unchanged: 2,
+      skippedLocked: 2,
+      skippedDeleted: 1,
+      missingInSource: 0,
+    });
   });
 });

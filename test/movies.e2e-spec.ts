@@ -115,6 +115,83 @@ describe('Movies (e2e)', () => {
     });
   });
 
+  describe('metadatos de sincronización (externalId, syncLocked)', () => {
+    let movieId: string;
+    const syncMetadataPermission = (
+      action: 'grant' | 'revoke',
+      role: string,
+    ) =>
+      action === 'grant'
+        ? ctx.db.query(
+            `INSERT INTO role_permissions (role_id, permission_id)
+             SELECT r.id, p.id FROM roles r, permissions p
+             WHERE r.name = $1 AND p.code = 'movies:sync-metadata'`,
+            [role],
+          )
+        : ctx.db.query(
+            `DELETE FROM role_permissions
+             WHERE role_id = (SELECT id FROM roles WHERE name = $1)
+               AND permission_id = (SELECT id FROM permissions WHERE code = 'movies:sync-metadata')`,
+            [role],
+          );
+    const listItem = async (token: string) => {
+      const { body } = await ctx
+        .http()
+        .get('/movies')
+        .set('authorization', token)
+        .expect(200);
+      return body.find((m: { id: string }) => m.id === movieId);
+    };
+
+    beforeAll(async () => {
+      movieId = (await createMovie({ ...newMovie, title: 'Andor' })).id;
+    });
+
+    it('el admin (con movies:sync-metadata) los ve en el listado', async () => {
+      expect(await listItem(admin)).toEqual({
+        id: movieId,
+        title: 'Andor',
+        episodeId: null,
+        releaseDate: '2016-12-16',
+        director: 'Gareth Edwards',
+        externalId: null,
+        syncLocked: false,
+      });
+    });
+
+    it('un usuario regular no los ve', async () => {
+      const item = await listItem(regular);
+      expect(item).not.toHaveProperty('externalId');
+      expect(item).not.toHaveProperty('syncLocked');
+    });
+
+    it('el detalle nunca los incluye, aunque el rol tenga el permiso', async () => {
+      await syncMetadataPermission('grant', 'REGULAR');
+      try {
+        const { body } = await ctx
+          .http()
+          .get(`/movies/${movieId}`)
+          .set('authorization', regular)
+          .expect(200);
+        expect(body).not.toHaveProperty('externalId');
+        expect(body).not.toHaveProperty('syncLocked');
+        // Con el permiso, el regular sí los ve en el listado.
+        expect(await listItem(regular)).toHaveProperty('syncLocked', false);
+      } finally {
+        await syncMetadataPermission('revoke', 'REGULAR');
+      }
+    });
+
+    it('si se le quita el permiso al admin, deja de verlos', async () => {
+      await syncMetadataPermission('revoke', 'ADMIN');
+      try {
+        expect(await listItem(admin)).not.toHaveProperty('externalId');
+      } finally {
+        await syncMetadataPermission('grant', 'ADMIN');
+      }
+    });
+  });
+
   describe('CRUD', () => {
     it('crea una película', async () => {
       const movie = await createMovie({
@@ -148,26 +225,40 @@ describe('Movies (e2e)', () => {
         expect.arrayContaining([
           'property extra should not exist',
           'title should not be empty',
-          'releaseDate no es una fecha válida',
+          'releaseDate debe ser una fecha válida con formato YYYY-MM-DD',
           'episodeId must not be less than 1',
         ]),
       );
     });
 
-    it('lista las películas creadas, y el detalle devuelve la misma película', async () => {
-      const movie = await createMovie({ ...newMovie, title: 'Solo' });
+    it('el listado muestra solo los datos principales y el detalle, la película completa', async () => {
+      const movie = await createMovie({
+        ...newMovie,
+        title: 'Solo',
+        episodeId: 8,
+        openingCrawl: 'Crawl',
+      });
       const { body: list } = await ctx
         .http()
         .get('/movies')
         .set('authorization', regular)
         .expect(200);
-      expect(list.map((m: { id: string }) => m.id)).toContain(movie.id);
+      expect(list.find((m: { id: string }) => m.id === movie.id)).toEqual({
+        id: movie.id,
+        title: 'Solo',
+        episodeId: 8,
+        releaseDate: '2016-12-16',
+        director: 'Gareth Edwards',
+      });
       const { body: detail } = await ctx
         .http()
         .get(`/movies/${movie.id}`)
         .set('authorization', regular)
         .expect(200);
-      expect(detail).toEqual(movie);
+      const { externalId, syncLocked, ...expectedDetail } = movie;
+      expect(externalId).toBeNull();
+      expect(syncLocked).toBe(false);
+      expect(detail).toEqual(expectedDetail);
     });
 
     it('actualiza parcialmente y rechaza null en campos obligatorios', async () => {

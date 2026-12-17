@@ -1,7 +1,7 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
-import type { AuthenticatedUser } from '../auth/authenticated-user.js';
+import type { AuthenticatedUser } from './authenticated-user.js';
 import { isUniqueViolation } from '../common/database-errors.js';
 import { UserEntity } from './user.entity.js';
 
@@ -25,22 +25,31 @@ export class UsersRepository {
     private readonly users: Repository<UserEntity>,
   ) {}
 
-  /** Inserta y traduce el email duplicado a 409 (buscar antes de insertar tendría una carrera). */
+  /**
+   * Inserta y traduce el email duplicado a 409 (buscar antes de insertar
+   * tendría una carrera). Recibe el rol completo, que quien llama ya tiene,
+   * para no volver a leerlo.
+   */
   async create(
     email: string,
     passwordHash: string,
-    roleId: string,
+    role: { id: string; name: string },
   ): Promise<CreatedUser> {
     try {
       const saved = await this.users.save(
         this.users.create({
           email: normalizeEmail(email),
           passwordHash,
-          roleId,
+          roleId: role.id,
         }),
       );
-      const user = await this.findById(saved.id);
-      return { ...user!, createdAt: saved.createdAt };
+      return {
+        id: saved.id,
+        email: saved.email,
+        roleId: role.id,
+        roleName: role.name,
+        createdAt: saved.createdAt,
+      };
     } catch (error) {
       if (isUniqueViolation(error)) {
         throw new ConflictException('El email ya está registrado');
@@ -76,7 +85,7 @@ export class UsersRepository {
   }
 }
 
-export function normalizeEmail(email: string): string {
+function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 

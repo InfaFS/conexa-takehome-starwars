@@ -1,4 +1,4 @@
-import type { AppConfigService } from '../../config/app-config.service.js';
+import type { AppConfigService } from '../config/app-config.service.js';
 import { PasswordHasher } from './password-hasher.js';
 
 describe('PasswordHasher', () => {

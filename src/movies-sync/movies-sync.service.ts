@@ -1,7 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { MoviesCache } from '../movies/movies.cache.js';
 import { MoviesSource } from './movies-source.js';
-import { MoviesSyncRepository } from './movies-sync.repository.js';
+import {
+  type AppliedChanges,
+  MoviesSyncRepository,
+} from './movies-sync.repository.js';
 import { computeSyncPlan, type SyncSummary } from './sync-plan.js';
 
 export type SyncTrigger = 'manual' | 'cron' | 'startup';
@@ -29,10 +32,6 @@ export class MoviesSyncService {
     private readonly cache: MoviesCache,
   ) {}
 
-  get isRunning(): boolean {
-    return this.running;
-  }
-
   async sync(trigger: SyncTrigger): Promise<SyncSummary> {
     // Una sola instancia: alcanza con un flag en memoria.
     if (this.running) {
@@ -46,7 +45,8 @@ export class MoviesSyncService {
       const external = await this.source.fetchAll();
       const existing = await this.repository.findAllSynced();
       const plan = computeSyncPlan(external, existing);
-      await this.repository.apply(plan);
+      const applied = await this.repository.apply(plan);
+      const summary = summarize(plan.summary, applied);
 
       await this.cache.refresh().catch((error: unknown) =>
         this.logger.error(
@@ -60,11 +60,29 @@ export class MoviesSyncService {
       this.logger.log('Sincronización completada', {
         trigger,
         durationMs: Date.now() - startedAt,
-        ...plan.summary,
+        ...summary,
       });
-      return plan.summary;
+      return summary;
     } finally {
       this.running = false;
     }
   }
+}
+
+/**
+ * El resumen informa lo que realmente se aplicó, no lo planificado: si una
+ * película se bloqueó o se borró entre el plan y la escritura, no cuenta como
+ * actualizada sino como omitida.
+ */
+export function summarize(
+  planned: SyncSummary,
+  applied: AppliedChanges,
+): SyncSummary {
+  return {
+    ...planned,
+    created: applied.created,
+    updated: applied.updated,
+    skippedLocked: planned.skippedLocked + applied.skippedLocked,
+    skippedDeleted: planned.skippedDeleted + applied.skippedDeleted,
+  };
 }

@@ -6,7 +6,11 @@ import {
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { CronJob } from 'cron';
 import { AppConfigService } from '../config/app-config.service.js';
-import { MoviesSyncService, type SyncTrigger } from './movies-sync.service.js';
+import {
+  MoviesSyncService,
+  SyncInProgressError,
+  type SyncTrigger,
+} from './movies-sync.service.js';
 
 /**
  * Disparadores automáticos de la sincronización: cron configurable
@@ -44,15 +48,15 @@ export class MoviesSyncScheduler implements OnApplicationBootstrap {
   }
 
   async run(trigger: SyncTrigger): Promise<void> {
-    if (this.sync.isRunning) {
-      this.logger.warn(
-        `Sincronización (${trigger}) omitida: ya hay una en curso`,
-      );
-      return;
-    }
     try {
       await this.sync.sync(trigger);
     } catch (error) {
+      if (error instanceof SyncInProgressError) {
+        this.logger.warn(
+          `Sincronización (${trigger}) omitida: ya hay una en curso`,
+        );
+        return;
+      }
       this.logger.error(`Falló la sincronización (${trigger})`, {
         error: error instanceof Error ? error.message : String(error),
       });

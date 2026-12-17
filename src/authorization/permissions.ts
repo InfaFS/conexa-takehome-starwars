@@ -11,6 +11,8 @@ export const Permission = {
   MoviesUpdate: 'movies:update',
   MoviesDelete: 'movies:delete',
   MoviesSync: 'movies:sync',
+  /** Ver los metadatos de sincronización (externalId, syncLocked) en el listado. */
+  MoviesSyncMetadata: 'movies:sync-metadata',
 } as const;
 
 export type Permission = (typeof Permission)[keyof typeof Permission];

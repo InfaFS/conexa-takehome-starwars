@@ -32,6 +32,7 @@ Dicho de otra forma: **toda película de SWAPI que no esté bloqueada ni borrada
 - `syncLocked: true`: la película queda bloqueada y la sincronización no pisa la edición.
 - `syncLocked: false`: se desbloquea y vuelve a sincronizarse.
 - Si se omite, el bloqueo queda como estaba (semántica de `PATCH`). En una película no bloqueada, eso significa que **la próxima sincronización sobrescribe la edición** con los datos de SWAPI.
+- Para que eso no pase por olvido, cuando se editan datos de una película de SWAPI que queda sin bloquear, la respuesta del `PATCH` incluye un aviso en `warnings`. No es un error: el admin puede querer un cambio temporal.
 
 **Películas que desaparecen de SWAPI:** las filas con `external_id` que ya no aparecen en la respuesta **no se modifican ni se borran**. Borrar datos a partir de un cambio en un sistema externo es riesgoso; se informan en el resultado (`missingInSource`).
 
@@ -53,6 +54,8 @@ Cada ejecución produce un resumen, que el endpoint devuelve y que el cron regis
 ```json
 { "created": 0, "updated": 0, "unchanged": 0, "skippedLocked": 0, "skippedDeleted": 0, "missingInSource": 0 }
 ```
+
+El resumen informa **lo que realmente se aplicó, no lo planificado**. Si una película se bloquea o se borra entre el cálculo del plan y la escritura, su `UPDATE` no afecta filas (lo impide el `WHERE`). En ese caso se consulta su estado actual dentro de la misma transacción y se cuenta como `skippedLocked` o `skippedDeleted`, no como `updated`.
 
 ### Disparadores
 

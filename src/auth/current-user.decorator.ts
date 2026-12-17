@@ -1,5 +1,5 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
-import type { AuthenticatedUser } from '../../auth/authenticated-user.js';
+import type { AuthenticatedUser } from '../users/authenticated-user.js';
 
 /** El usuario autenticado del request (lo coloca el guard de autenticación). */
 export const CurrentUser = createParamDecorator(

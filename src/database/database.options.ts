@@ -1,27 +1,25 @@
-import type { DataSourceOptions } from 'typeorm';
-import { PermissionEntity } from '../authorization/permission.entity.js';
-import { RoleEntity } from '../authorization/role.entity.js';
-import { MovieEntity } from '../movies/movie.entity.js';
-import { UserEntity } from '../users/user.entity.js';
+import type { TypeOrmModuleOptions } from '@nestjs/typeorm';
 import { InitialSchema1734400000000 } from './migrations/1734400000000-initial-schema.js';
 import { SeedRolesAndPermissions1734400000001 } from './migrations/1734400000001-seed-roles-and-permissions.js';
-
-export const entities = [UserEntity, RoleEntity, PermissionEntity, MovieEntity];
+import { AddSyncMetadataPermission1734400000002 } from './migrations/1734400000002-add-sync-metadata-permission.js';
 
 /** Listadas explícitamente: funcionan igual compiladas y desde el código fuente (tests). */
 export const migrations = [
   InitialSchema1734400000000,
   SeedRolesAndPermissions1734400000001,
+  AddSyncMetadataPermission1734400000002,
 ];
 
 export function buildDataSourceOptions(
   url: string,
   dropSchema = false,
-): DataSourceOptions {
+): TypeOrmModuleOptions {
   return {
     type: 'postgres',
     url,
-    entities,
+    // Cada módulo registra sus entidades con TypeOrmModule.forFeature():
+    // la capa de base de datos no necesita conocer el dominio.
+    autoLoadEntities: true,
     migrations,
     migrationsRun: true,
     synchronize: false,

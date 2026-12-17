@@ -1,3 +1,5 @@
+import { MoviesSyncRepository } from '../src/movies-sync/movies-sync.repository.js';
+import { computeSyncPlan } from '../src/movies-sync/sync-plan.js';
 import { swapiFilm } from './support/fake-movies-source.js';
 import { createTestApp, type TestContext } from './support/test-app.js';
 
@@ -23,9 +25,11 @@ describe('Sincronización con SWAPI (e2e)', () => {
 
   const sync = () =>
     ctx.http().post('/movies/sync').set('authorization', admin);
+  /** Estado de las películas activas, leído de la base (el listado de la API es un resumen). */
   const list = async (): Promise<MovieBody[]> =>
-    (await ctx.http().get('/movies').set('authorization', admin).expect(200))
-      .body;
+    ctx.db.query(`
+      SELECT id, external_id AS "externalId", title, sync_locked AS "syncLocked", updated_at AS "updatedAt"
+      FROM movies WHERE deleted_at IS NULL ORDER BY id`);
   const byExternalId = async (externalId: string) =>
     (await list()).find((movie) => movie.externalId === externalId);
 
@@ -68,6 +72,9 @@ describe('Sincronización con SWAPI (e2e)', () => {
       .send({ title: 'Editada sin bloquear' })
       .expect(200);
     expect(edited.syncLocked).toBe(false);
+    expect(edited.warnings).toEqual([
+      expect.stringContaining('la próxima sincronización sobrescribirá'),
+    ]);
 
     const { body } = await sync().expect(200);
     expect(body).toMatchObject({ updated: 1, skippedLocked: 0 });
@@ -83,6 +90,7 @@ describe('Sincronización con SWAPI (e2e)', () => {
       .send({ title: 'Corregida por un admin', syncLocked: true })
       .expect(200);
     expect(edited.syncLocked).toBe(true);
+    expect(edited.warnings).toEqual([]);
 
     ctx.source.movies = [
       swapiFilm('1', { title: 'A New Hope' }),
@@ -156,6 +164,34 @@ describe('Sincronización con SWAPI (e2e)', () => {
     expect((await list()).find((m) => m.id === manual.id)?.title).toBe(
       'Manual',
     );
+  });
+
+  it('si una película se bloquea entre el plan y la escritura, no se pisa y el resumen lo refleja', async () => {
+    const repository = ctx.app.get(MoviesSyncRepository);
+    const target = (await byExternalId('2'))!;
+    ctx.source.movies = [
+      swapiFilm('2', { title: 'Nuevo título 2' }),
+      swapiFilm('3'),
+    ];
+
+    // Se calcula el plan como lo haría el sync...
+    const plan = computeSyncPlan(
+      await ctx.source.fetchAll(),
+      await repository.findAllSynced(),
+    );
+    expect(plan.toUpdate.map((u) => u.id)).toContain(target.id);
+
+    // ...pero antes de aplicarlo, un admin bloquea la película.
+    await ctx.db.query(`UPDATE movies SET sync_locked = true WHERE id = $1`, [
+      target.id,
+    ]);
+
+    const applied = await repository.apply(plan);
+    expect(applied).toMatchObject({ updated: 0, skippedLocked: 1 });
+    const [row] = await ctx.db.query(`SELECT title FROM movies WHERE id = $1`, [
+      target.id,
+    ]);
+    expect(row.title).toBe('Cambio en SWAPI');
   });
 
   it('si la fuente falla responde 502 y no modifica nada', async () => {

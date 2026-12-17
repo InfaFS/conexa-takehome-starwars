@@ -20,10 +20,10 @@ import { Throttle } from '@nestjs/throttler';
 import {
   AuthenticatedOnly,
   Public,
-} from '../common/decorators/auth.decorators.js';
-import { CurrentUser } from '../common/decorators/current-user.decorator.js';
+} from '../authorization/access.decorators.js';
+import { CurrentUser } from './current-user.decorator.js';
 import { ErrorResponseDto } from '../common/dto/error-response.dto.js';
-import type { AuthenticatedUser } from './authenticated-user.js';
+import type { AuthenticatedUser } from '../users/authenticated-user.js';
 import { AuthService } from './auth.service.js';
 import {
   MeResponseDto,

@@ -91,6 +91,7 @@ describe('Auth (e2e)', () => {
         'movies:delete',
         'movies:list',
         'movies:sync',
+        'movies:sync-metadata',
         'movies:update',
       ]);
     });

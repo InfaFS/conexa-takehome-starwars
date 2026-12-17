@@ -21,13 +21,25 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Permission } from '../authorization/permissions.js';
-import { RequirePermissions } from '../common/decorators/auth.decorators.js';
-import { ErrorResponseDto } from '../common/dto/error-response.dto.js';
 import {
-  CreateMovieDto,
+  CurrentPermissions,
+  RequirePermissions,
+} from '../authorization/access.decorators.js';
+import { ErrorResponseDto } from '../common/dto/error-response.dto.js';
+import { CreateMovieDto } from './dto/create-movie.dto.js';
+import {
+  MovieDetailDto,
+  MovieListItemDto,
   MovieResponseDto,
-  UpdateMovieDto,
-} from './dto/movie.dto.js';
+  UpdateMovieResponseDto,
+} from './dto/movie-responses.dto.js';
+import { UpdateMovieDto } from './dto/update-movie.dto.js';
+import {
+  type MovieDetail,
+  type MovieListItem,
+  toMovieDetail,
+  toMovieListItem,
+} from './movie.mappers.js';
 import type { Movie } from './movie.model.js';
 import { MoviesService } from './movies.service.js';
 
@@ -42,11 +54,19 @@ export class MoviesController {
   @RequirePermissions(Permission.MoviesList)
   @ApiOperation({
     summary: 'Listar películas',
-    description: 'Permiso: `movies:list`.',
+    description:
+      'Permiso: `movies:list`. Devuelve solo los datos principales de cada película; ' +
+      'el resto está en el detalle (`GET /movies/:id`). Con el permiso `movies:sync-metadata` ' +
+      '(ADMIN), cada ítem incluye además `externalId` y `syncLocked`.',
   })
-  @ApiOkResponse({ type: [MovieResponseDto] })
-  list(): Promise<Movie[]> {
-    return this.movies.list();
+  @ApiOkResponse({ type: [MovieListItemDto] })
+  async list(
+    @CurrentPermissions() permissions: ReadonlySet<string>,
+  ): Promise<MovieListItem[]> {
+    const includeSyncMetadata = permissions.has(Permission.MoviesSyncMetadata);
+    return (await this.movies.list()).map((movie) =>
+      toMovieListItem(movie, includeSyncMetadata),
+    );
   }
 
   @Get(':id')
@@ -57,14 +77,14 @@ export class MoviesController {
       'Permiso: `movies:read`. Por consigna, solo los usuarios regulares lo tienen asignado.',
   })
   @MovieIdParam()
-  @ApiOkResponse({ type: MovieResponseDto })
+  @ApiOkResponse({ type: MovieDetailDto })
   @ApiBadRequestResponse({
     type: ErrorResponseDto,
     description: 'El id no es un UUID',
   })
   @ApiNotFoundResponse({ type: ErrorResponseDto })
-  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<Movie> {
-    return this.movies.findOne(id);
+  async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<MovieDetail> {
+    return toMovieDetail(await this.movies.findOne(id));
   }
 
   @Post()
@@ -87,20 +107,21 @@ export class MoviesController {
   @ApiOperation({
     summary: 'Actualizar una película',
     description:
-      'Permiso: `movies:update`. Para que la sincronización con SWAPI no sobrescriba la edición, enviar `syncLocked: true`; si se omite, el bloqueo queda como estaba.',
+      'Permiso: `movies:update`. Para que la sincronización con SWAPI no sobrescriba la edición, enviar `syncLocked: true`; si se omite, el bloqueo queda como estaba. Si se edita una película de SWAPI sin bloquearla, la respuesta incluye un aviso en `warnings`.',
   })
   @MovieIdParam()
-  @ApiOkResponse({ type: MovieResponseDto })
+  @ApiOkResponse({ type: UpdateMovieResponseDto })
   @ApiBadRequestResponse({
     type: ErrorResponseDto,
     description: 'Datos inválidos',
   })
   @ApiNotFoundResponse({ type: ErrorResponseDto })
-  update(
+  async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: UpdateMovieDto,
-  ): Promise<Movie> {
-    return this.movies.update(id, body);
+  ): Promise<UpdateMovieResponseDto> {
+    const { movie, warnings } = await this.movies.update(id, body);
+    return { ...movie, warnings };
   }
 
   @Delete(':id')

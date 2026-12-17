@@ -15,7 +15,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Permission } from '../authorization/permissions.js';
-import { RequirePermissions } from '../common/decorators/auth.decorators.js';
+import { RequirePermissions } from '../authorization/access.decorators.js';
 import { ErrorResponseDto } from '../common/dto/error-response.dto.js';
 import { MoviesSourceError } from './movies-source.js';
 import {

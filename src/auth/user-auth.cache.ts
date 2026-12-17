@@ -1,7 +1,7 @@
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Cache } from 'cache-manager';
-import type { AuthenticatedUser } from '../auth/authenticated-user.js';
+import type { AuthenticatedUser } from '../users/authenticated-user.js';
 import { AppConfigService } from '../config/app-config.service.js';
 import { UsersRepository } from '../users/users.repository.js';
 

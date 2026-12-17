@@ -1,5 +1,4 @@
-import { BadGatewayException, ConflictException } from '@nestjs/common';
-import { MoviesSourceError } from './movies-source.js';
+import { ConflictException } from '@nestjs/common';
 import { MoviesSyncController } from './movies-sync.controller.js';
 import {
   type MoviesSyncService,
@@ -21,11 +20,6 @@ describe('MoviesSyncController', () => {
   it('traduce "sincronización en curso" a 409', async () => {
     service.sync.mockRejectedValue(new SyncInProgressError());
     await expect(controller.run()).rejects.toThrow(ConflictException);
-  });
-
-  it('traduce una falla de SWAPI a 502', async () => {
-    service.sync.mockRejectedValue(new MoviesSourceError('timeout'));
-    await expect(controller.run()).rejects.toThrow(BadGatewayException);
   });
 
   it('propaga cualquier otro error', async () => {

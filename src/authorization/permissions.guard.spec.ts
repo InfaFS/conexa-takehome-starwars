@@ -8,7 +8,7 @@ import {
   AUTHENTICATED_ONLY_KEY,
   IS_PUBLIC_KEY,
   REQUIRED_PERMISSIONS_KEY,
-} from '../common/decorators/auth.decorators.js';
+} from './access.decorators.js';
 import { PermissionsGuard } from './permissions.guard.js';
 import type { PermissionsProvider } from './permissions.provider.js';
 
@@ -28,10 +28,11 @@ function contextWith(
   for (const [key, value] of Object.entries(metadata)) {
     Reflect.defineMetadata(key, value, handler);
   }
+  const request = { user: requestUser };
   return {
     getHandler: () => handler,
     getClass: () => TestController,
-    switchToHttp: () => ({ getRequest: () => ({ user: requestUser }) }),
+    switchToHttp: () => ({ getRequest: () => request }),
   } as unknown as ExecutionContext;
 }
 
@@ -62,6 +63,19 @@ describe('PermissionsGuard', () => {
     });
     await expect(guard.canActivate(context)).resolves.toBe(true);
     expect(provider.getPermissionsForRole).toHaveBeenCalledWith('role-regular');
+  });
+
+  it('deja los permisos resueltos en el request para el handler', async () => {
+    const context = contextWith({
+      [REQUIRED_PERMISSIONS_KEY]: ['movies:list'],
+    });
+    await guard.canActivate(context);
+    const request = context
+      .switchToHttp()
+      .getRequest<{ permissions?: ReadonlySet<string> }>();
+    expect(request.permissions).toEqual(
+      new Set(['movies:list', 'movies:read']),
+    );
   });
 
   it('responde 403 si falta algún permiso', async () => {

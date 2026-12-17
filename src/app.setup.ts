@@ -18,6 +18,7 @@ API de gestión de películas de Star Wars, con datos sincronizados desde [SWAPI
 | \`movies:read\` (detalle) | ✅ | ❌ (por consigna) |
 | \`movies:create\` / \`movies:update\` / \`movies:delete\` | ❌ | ✅ |
 | \`movies:sync\` | ❌ | ✅ |
+| \`movies:sync-metadata\` (ver \`externalId\` y \`syncLocked\` en el listado) | ❌ | ✅ |
 `;
 
 /**

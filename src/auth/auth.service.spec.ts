@@ -3,7 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import { PermissionsProvider } from '../authorization/permissions.provider.js';
 import { RolesRepository } from '../authorization/roles.repository.js';
-import { PasswordHasher } from '../common/security/password-hasher.js';
+import { PasswordHasher } from './password-hasher.js';
 import { AppConfigService } from '../config/app-config.service.js';
 import { UsersRepository } from '../users/users.repository.js';
 import { AuthService } from './auth.service.js';
@@ -49,7 +49,7 @@ describe('AuthService', () => {
       expect(users.create).toHaveBeenCalledWith(
         'luke@rebellion.org',
         'scrypt$hash',
-        'r-regular',
+        { id: 'r-regular', name: 'REGULAR' },
       );
       expect(result).toEqual({
         id: 'u1',

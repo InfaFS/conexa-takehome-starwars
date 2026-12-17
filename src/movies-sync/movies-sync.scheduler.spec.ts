@@ -1,18 +1,20 @@
 import { SchedulerRegistry } from '@nestjs/schedule';
 import type { AppConfigService } from '../config/app-config.service.js';
 import { MoviesSyncScheduler } from './movies-sync.scheduler.js';
-import type { MoviesSyncService } from './movies-sync.service.js';
+import {
+  type MoviesSyncService,
+  SyncInProgressError,
+} from './movies-sync.service.js';
 
 const config = (values: Record<string, unknown>) =>
   ({ get: (key: string) => values[key] }) as unknown as AppConfigService;
 
 describe('MoviesSyncScheduler', () => {
-  const service = { sync: vi.fn(), isRunning: false };
+  const service = { sync: vi.fn() };
   let registry: SchedulerRegistry;
 
   beforeEach(() => {
     service.sync.mockReset();
-    service.isRunning = false;
     registry = new SchedulerRegistry();
   });
 
@@ -54,14 +56,13 @@ describe('MoviesSyncScheduler', () => {
     await expect(scheduler.run('cron')).resolves.toBeUndefined();
   });
 
-  it('omite la ejecución si ya hay una sincronización en curso', async () => {
-    service.isRunning = true;
+  it('si ya hay una sincronización en curso, la omite sin fallar', async () => {
+    service.sync.mockRejectedValue(new SyncInProgressError());
     const scheduler = new MoviesSyncScheduler(
       service as unknown as MoviesSyncService,
       registry,
       config({}),
     );
-    await scheduler.run('cron');
-    expect(service.sync).not.toHaveBeenCalled();
+    await expect(scheduler.run('cron')).resolves.toBeUndefined();
   });
 });

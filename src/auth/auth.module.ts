@@ -1,17 +1,21 @@
+import { CacheModule } from '@nestjs/cache-manager';
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { AuthorizationModule } from '../authorization/authorization.module.js';
-import { PasswordHasher } from '../common/security/password-hasher.js';
+import { PasswordHasher } from './password-hasher.js';
 import { AppConfigService } from '../config/app-config.service.js';
 import { UsersModule } from '../users/users.module.js';
 import { AuthController } from './auth.controller.js';
+import { AdminSeeder } from './admin.seeder.js';
 import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
+import { UserAuthCache } from './user-auth.cache.js';
 
 @Module({
   imports: [
     UsersModule,
     AuthorizationModule,
+    CacheModule.register(),
     JwtModule.registerAsync({
       inject: [AppConfigService],
       useFactory: (config: AppConfigService) => ({
@@ -27,7 +31,13 @@ import { JwtAuthGuard } from './jwt-auth.guard.js';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard, PasswordHasher],
-  exports: [JwtAuthGuard, PasswordHasher],
+  providers: [
+    AuthService,
+    JwtAuthGuard,
+    UserAuthCache,
+    PasswordHasher,
+    AdminSeeder,
+  ],
+  exports: [JwtAuthGuard],
 })
 export class AuthModule {}

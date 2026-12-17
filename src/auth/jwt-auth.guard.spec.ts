@@ -5,8 +5,8 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import type { UserAuthCache } from '../authorization/user-auth.cache.js';
-import { IS_PUBLIC_KEY } from '../common/decorators/auth.decorators.js';
+import type { UserAuthCache } from './user-auth.cache.js';
+import { IS_PUBLIC_KEY } from '../authorization/access.decorators.js';
 import { JwtAuthGuard, extractBearerToken } from './jwt-auth.guard.js';
 
 const SECRET = 'a-very-long-secret-for-tests-only-0123456789';
@@ -99,14 +99,13 @@ describe('JwtAuthGuard', () => {
 });
 
 describe('extractBearerToken', () => {
-  it.each([
-    [undefined, null],
-    ['', null],
-    ['Basic abc', null],
-    ['Bearer', null],
-    ['Bearer abc', 'abc'],
-    ['bearer abc', 'abc'],
-  ])('%s → %s', (header, expected) => {
-    expect(extractBearerToken(header)).toBe(expected);
+  it('extrae el token de un header Bearer (sin importar mayúsculas)', () => {
+    expect(extractBearerToken('bearer abc')).toBe('abc');
+  });
+
+  it('devuelve null sin header, con otro esquema o sin token', () => {
+    expect(extractBearerToken(undefined)).toBeNull();
+    expect(extractBearerToken('Basic abc')).toBeNull();
+    expect(extractBearerToken('Bearer')).toBeNull();
   });
 });

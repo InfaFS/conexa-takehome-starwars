@@ -13,18 +13,30 @@ La API se construye con NestJS sobre el modelo de datos ([ADR 0001](0001-base-de
 ```
 src/
 ├── config/          configuración tipada, validada al arrancar
-├── database/        DataSource de TypeORM, migraciones y seed del admin
-├── common/          SnapshotCache, filtro de errores, hashing de contraseñas, utilidades
+├── database/        conexión de TypeORM y migraciones (no conoce el dominio)
+├── common/          piezas genéricas: SnapshotCache, filtro de errores, errores de Postgres
 ├── health/          /health (liveness) y /ready (readiness)
-├── users/           entidad User y su repositorio
-├── authorization/   roles, permisos, PermissionsGuard, @RequirePermissions, cachés de auth
-├── auth/            sign-up, login, emisión y verificación del JWT, guard de autenticación
-├── movies/          entidad Movie, CRUD, MoviesCache
+├── users/           entidad User, su repositorio y el modelo AuthenticatedUser
+├── authorization/   roles, permisos, PermissionsGuard, caché de permisos por rol y decoradores de acceso
+├── auth/            sign-up, login, JWT, guard de autenticación, caché usuario → rol, hashing y seed del admin
+├── movies/          entidad Movie, CRUD, MoviesCache, DTOs y mappers de presentación
 ├── swapi/           adapter HTTP de SWAPI (implementa el puerto MoviesSource)
 └── movies-sync/     cálculo de la diferencia, MoviesSyncService, endpoint y cron
 ```
 
 Los módulos se organizan por dominio, no por tipo de archivo: cada uno expone solo lo que otros necesitan (`exports`) y oculta el resto.
+
+**Dirección de dependencias** (sin ciclos):
+
+```
+config, common  ←  database
+users  ←  authorization  ←  auth
+movies  ←  movies-sync  ←  swapi (adapter del puerto MoviesSource)
+```
+
+- `common` y `database` no importan nada del dominio. Cada módulo registra sus entidades con `TypeOrmModule.forFeature()` y la conexión usa `autoLoadEntities`.
+- El seed del admin vive en `auth`, que ya tiene el hashing, los roles y los usuarios.
+- **Acoplamiento aceptado:** `movies-sync` tiene su propio repositorio sobre la entidad `MovieEntity` de `movies`. Necesita operaciones que el CRUD no tiene (leer también las borradas, insertar y actualizar en lote dentro de una transacción con condiciones de bloqueo), y meterlas en `MoviesRepository` mezclaría dos casos de uso. Si el sync creciera, se podría exponer un puerto de escritura desde `movies`.
 
 ### Capas
 

@@ -3,10 +3,16 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { CreateMovieDto, UpdateMovieDto } from './dto/movie.dto.js';
+import type { CreateMovieDto } from './dto/create-movie.dto.js';
+import type { UpdateMovieDto } from './dto/update-movie.dto.js';
 import type { Movie } from './movie.model.js';
 import { MoviesCache } from './movies.cache.js';
 import { type MovieChanges, MoviesRepository } from './movies.repository.js';
+
+export interface UpdateMovieResult {
+  movie: Movie;
+  warnings: string[];
+}
 
 @Injectable()
 export class MoviesService {
@@ -51,7 +57,7 @@ export class MoviesService {
    * (ADR 0003): solo cambia si el admin envía `syncLocked`. Si edita una
    * película de SWAPI sin bloquearla, la próxima sincronización la sobrescribe.
    */
-  async update(id: string, dto: UpdateMovieDto): Promise<Movie> {
+  async update(id: string, dto: UpdateMovieDto): Promise<UpdateMovieResult> {
     const changes: MovieChanges = Object.fromEntries(
       Object.entries(dto).filter(([, value]) => value !== undefined),
     );
@@ -66,7 +72,7 @@ export class MoviesService {
       throw new NotFoundException('Película no encontrada');
     }
     this.cache.set(updated);
-    return updated;
+    return { movie: updated, warnings: buildUpdateWarnings(updated, changes) };
   }
 
   async remove(id: string): Promise<void> {
@@ -76,4 +82,23 @@ export class MoviesService {
       throw new NotFoundException('Película no encontrada');
     }
   }
+}
+
+export const UNLOCKED_EDIT_WARNING =
+  'La película proviene de SWAPI y no está bloqueada (syncLocked = false): ' +
+  'la próxima sincronización sobrescribirá estos cambios. ' +
+  'Enviá syncLocked: true para conservarlos.';
+
+/**
+ * Avisa cuando se editan datos de una película de SWAPI que queda sin
+ * bloquear: el admin puede querer eso (un cambio temporal), pero lo más
+ * probable es que se haya olvidado del bloqueo (ADR 0003).
+ */
+function buildUpdateWarnings(movie: Movie, changes: MovieChanges): string[] {
+  const editedContent = Object.keys(changes).some(
+    (key) => key !== 'syncLocked',
+  );
+  return movie.externalId !== null && !movie.syncLocked && editedContent
+    ? [UNLOCKED_EDIT_WARNING]
+    : [];
 }

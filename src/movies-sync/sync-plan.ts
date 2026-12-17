@@ -55,7 +55,7 @@ export function computeSyncPlan(
   const byExternalId = new Map(
     existing.map((movie) => [movie.externalId, movie]),
   );
-  const seen = new Set<string>();
+  const inSource = new Set(external.map((movie) => movie.externalId));
   const plan: SyncPlan = {
     toCreate: [],
     toUpdate: [],
@@ -70,9 +70,6 @@ export function computeSyncPlan(
   };
 
   for (const incoming of external) {
-    if (seen.has(incoming.externalId)) continue; // duplicado en la fuente: gana el primero
-    seen.add(incoming.externalId);
-
     const current = byExternalId.get(incoming.externalId);
     const fields = pickFields(incoming);
 
@@ -92,7 +89,7 @@ export function computeSyncPlan(
   }
 
   plan.summary.missingInSource = existing.filter(
-    (movie) => !seen.has(movie.externalId),
+    (movie) => !inSource.has(movie.externalId),
   ).length;
   return plan;
 }

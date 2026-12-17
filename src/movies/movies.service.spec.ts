@@ -3,7 +3,7 @@ import { Test } from '@nestjs/testing';
 import type { Movie } from './movie.model.js';
 import { MoviesCache } from './movies.cache.js';
 import { MoviesRepository } from './movies.repository.js';
-import { MoviesService } from './movies.service.js';
+import { MoviesService, UNLOCKED_EDIT_WARNING } from './movies.service.js';
 
 const movie = (overrides: Partial<Movie> = {}): Movie => ({
   id: 'm1',
@@ -94,6 +94,37 @@ describe('MoviesService', () => {
       });
     });
 
+    describe('avisos', () => {
+      it('avisa si se editan datos de una película de SWAPI que queda sin bloquear', async () => {
+        repository.update.mockResolvedValue(movie({ externalId: '1' }));
+        const { warnings } = await service.update('m1', { title: 'Editada' });
+        expect(warnings).toEqual([UNLOCKED_EDIT_WARNING]);
+      });
+
+      it('no avisa si la edición la deja bloqueada', async () => {
+        repository.update.mockResolvedValue(
+          movie({ externalId: '1', syncLocked: true }),
+        );
+        const { warnings } = await service.update('m1', {
+          title: 'Editada',
+          syncLocked: true,
+        });
+        expect(warnings).toEqual([]);
+      });
+
+      it('no avisa al solo desbloquear (es intencional que vuelva a sincronizarse)', async () => {
+        repository.update.mockResolvedValue(movie({ externalId: '1' }));
+        const { warnings } = await service.update('m1', { syncLocked: false });
+        expect(warnings).toEqual([]);
+      });
+
+      it('no avisa en películas creadas a mano (el sync no las toca)', async () => {
+        repository.update.mockResolvedValue(movie());
+        const { warnings } = await service.update('m1', { title: 'Editada' });
+        expect(warnings).toEqual([]);
+      });
+    });
+
     it('rechaza un body sin campos', async () => {
       await expect(service.update('m1', {})).rejects.toThrow(
         BadRequestException,
@@ -111,7 +142,9 @@ describe('MoviesService', () => {
     it('actualiza la caché con lo que devolvió la base', async () => {
       const updated = movie({ title: 'Editada' });
       repository.update.mockResolvedValue(updated);
-      expect(await service.update('m1', { title: 'Editada' })).toBe(updated);
+      expect((await service.update('m1', { title: 'Editada' })).movie).toBe(
+        updated,
+      );
       expect(cache.set).toHaveBeenCalledWith(updated);
     });
   });

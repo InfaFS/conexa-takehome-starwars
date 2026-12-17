@@ -79,8 +79,8 @@ curl -s -X POST localhost:3000/movies -H "authorization: Bearer $ADMIN" -H 'cont
 | POST | `/auth/signup` | público | Registro. Siempre crea usuarios `REGULAR` |
 | POST | `/auth/login` | público | Login: devuelve el JWT |
 | GET | `/auth/me` | autenticado | Usuario actual, con su rol y permisos |
-| GET | `/movies` | `movies:list` | Listado de películas |
-| GET | `/movies/:id` | `movies:read` | Detalle: **solo usuarios regulares** |
+| GET | `/movies` | `movies:list` | Listado: `id`, `title`, `episodeId`, `releaseDate` y `director`. Con `movies:sync-metadata` (admin) suma `externalId` y `syncLocked` |
+| GET | `/movies/:id` | `movies:read` | Detalle con todos los datos de la película (sin metadatos de sincronización): **solo usuarios regulares** |
 | POST | `/movies` | `movies:create` | Crear película: solo admin |
 | PATCH | `/movies/:id` | `movies:update` | Actualizar película: solo admin |
 | DELETE | `/movies/:id` | `movies:delete` | Eliminar película (soft delete): solo admin |
@@ -119,12 +119,12 @@ Los errores siempre tienen el mismo formato:
 Por endpoint (`POST /movies/sync`), por **cron** (`SYNC_CRON`, por defecto todos los días a las 03:00 UTC) y al arrancar (`SYNC_ON_STARTUP`). Reglas ([ADR 0003](docs/adr/0003-sincronizacion-swapi.md)):
 
 - Toda película de SWAPI que no esté **bloqueada** (`syncLocked`) ni **borrada** existe en la base y coincide con SWAPI: se crea o se actualiza.
-- **El bloqueo es explícito:** al editar una película (`PATCH /movies/:id`) se envía `syncLocked: true` para que el sync no pise la corrección. Si se edita sin bloquearla, el próximo sync la sobrescribe con los datos de SWAPI. Si se omite `syncLocked`, el bloqueo queda como estaba, y se desbloquea con `syncLocked: false`.
+- **El bloqueo es explícito:** al editar una película (`PATCH /movies/:id`) se envía `syncLocked: true` para que el sync no pise la corrección. Si se edita sin bloquearla, el próximo sync la sobrescribe con los datos de SWAPI. Si se omite `syncLocked`, el bloqueo queda como estaba, y se desbloquea con `syncLocked: false`. Cuando se edita una película de SWAPI sin bloquearla, la respuesta incluye un aviso en `warnings`.
 - Una película **borrada** no se revive.
 - Las películas que desaparecen de SWAPI no se tocan, y las creadas a mano nunca se modifican.
 - Se aplica en una transacción. Si SWAPI falla (con timeout y reintentos con backoff), no se modifica nada y el endpoint responde `502`. Si ya hay un sync en curso, responde `409`.
 
-El endpoint devuelve un resumen:
+El endpoint devuelve un resumen de lo que realmente se aplicó:
 
 ```json
 { "created": 6, "updated": 0, "unchanged": 0, "skippedLocked": 0, "skippedDeleted": 0, "missingInSource": 0 }
@@ -151,18 +151,19 @@ Los tests usan **Vitest**, el runner por defecto de NestJS 12, con una API compa
 ```
 src/
 ├── config/          variables de entorno validadas con zod al arrancar
-├── database/        TypeORM, migraciones y seed del admin
-├── common/          SnapshotCache, filtro de errores, hashing, decoradores
+├── database/        conexión de TypeORM y migraciones
+├── common/          piezas genéricas: SnapshotCache, filtro de errores
 ├── health/          /health y /ready
 ├── users/           entidad y repositorio de usuarios
-├── authorization/   roles, permisos, PermissionsGuard y cachés de autorización
-├── auth/            signup, login, JWT y guard de autenticación
-├── movies/          CRUD de películas y caché del catálogo
+├── authorization/   roles, permisos, PermissionsGuard y decoradores de acceso
+├── auth/            signup, login, JWT, guard de autenticación, hashing y seed del admin
+├── movies/          CRUD de películas, caché del catálogo, DTOs y mappers
 ├── swapi/           adapter HTTP de SWAPI
 └── movies-sync/     plan de sincronización (función pura), servicio, endpoint y cron
 ```
 
 - Módulos por dominio y capas **controller → service → repository**. Los controllers solo traducen HTTP.
+- Dependencias en una sola dirección: `users ← authorization ← auth` y `movies ← movies-sync ← swapi`. `common` y `database` no conocen el dominio.
 - La sincronización depende de un **puerto** (`MoviesSource`); SWAPI es un adapter intercambiable, y en los tests se usa un fake.
 - La lógica crítica son **funciones puras** (el plan de sincronización), testeables sin base ni red.
 

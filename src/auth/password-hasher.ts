@@ -1,6 +1,6 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { AppConfigService } from '../../config/app-config.service.js';
+import { AppConfigService } from '../config/app-config.service.js';
 
 const KEY_LENGTH = 64;
 const BLOCK_SIZE = 8;

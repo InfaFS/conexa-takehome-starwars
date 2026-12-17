@@ -9,7 +9,7 @@ import {
 import type { Request, Response } from 'express';
 import { isUniqueViolation } from '../database-errors.js';
 
-export interface ErrorBody {
+interface ErrorBody {
   statusCode: number;
   error: string;
   message: string | string[];

@@ -6,7 +6,7 @@ import {
   TypeOrmHealthIndicator,
 } from '@nestjs/terminus';
 import { SkipThrottle } from '@nestjs/throttler';
-import { Public } from '../common/decorators/auth.decorators.js';
+import { Public } from '../authorization/access.decorators.js';
 
 @ApiTags('health')
 @Controller()

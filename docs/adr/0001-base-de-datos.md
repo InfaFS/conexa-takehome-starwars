@@ -107,6 +107,7 @@ Un `PermissionsGuard` toma el usuario autenticado, resuelve los permisos de su r
 - **Por ahora no hay API** para crear roles ni asignar permisos: los cambios se hacen directamente en la base. Queda como evolución natural del diseño.
 
 **Otros lineamientos:**
+- Un permiso también puede controlar **qué datos se muestran**, no solo qué endpoints se usan. `movies:sync-metadata` (asignado a ADMIN) agrega `externalId` y `syncLocked` a cada ítem del listado de películas. El `PermissionsGuard` deja los permisos ya resueltos en el request (`@CurrentPermissions()`), así que el handler no los vuelve a consultar.
 - El sign-up siempre asigna el rol marcado como `is_default` (`REGULAR`); nadie puede registrarse como admin. El primer `ADMIN` se crea por seed.
 
 **Alternativas consideradas:**

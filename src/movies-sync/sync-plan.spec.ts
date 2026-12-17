@@ -83,15 +83,6 @@ describe('computeSyncPlan', () => {
     expect(plan.toUpdate).toEqual([]);
   });
 
-  it('ignora los ids duplicados en la fuente', () => {
-    const plan = computeSyncPlan(
-      [external('1'), external('1', { title: 'otro' })],
-      [],
-    );
-    expect(plan.toCreate).toHaveLength(1);
-    expect(plan.toCreate[0]!.title).toBe('Film 1');
-  });
-
   it('detecta cambios en campos nulos', () => {
     const plan = computeSyncPlan(
       [external('1', { openingCrawl: null })],

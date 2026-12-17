@@ -9,9 +9,9 @@ import {
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
-import { UserAuthCache } from '../authorization/user-auth.cache.js';
-import { IS_PUBLIC_KEY } from '../common/decorators/auth.decorators.js';
-import type { AuthenticatedUser } from './authenticated-user.js';
+import { UserAuthCache } from './user-auth.cache.js';
+import { IS_PUBLIC_KEY } from '../authorization/access.decorators.js';
+import type { AuthenticatedUser } from '../users/authenticated-user.js';
 import type { JwtPayload } from './auth.service.js';
 
 /**

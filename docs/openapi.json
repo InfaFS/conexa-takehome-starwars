@@ -158,7 +158,7 @@
         },
         "/movies": {
             "get": {
-                "description": "Permiso: `movies:list`.",
+                "description": "Permiso: `movies:list`. Devuelve solo los datos principales de cada pel\u00edcula; el resto est\u00e1 en el detalle (`GET /movies/:id`). Con el permiso `movies:sync-metadata` (ADMIN), cada \u00edtem incluye adem\u00e1s `externalId` y `syncLocked`.",
                 "operationId": "MoviesController_list",
                 "parameters": [],
                 "responses": {
@@ -169,7 +169,7 @@
                                 "schema": {
                                     "type": "array",
                                     "items": {
-                                        "$ref": "#/components/schemas/MovieResponseDto"
+                                        "$ref": "#/components/schemas/MovieListItemDto"
                                     }
                                 }
                             }
@@ -266,7 +266,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/MovieResponseDto"
+                                    "$ref": "#/components/schemas/MovieDetailDto"
                                 }
                             }
                         }
@@ -309,7 +309,7 @@
                 ]
             },
             "patch": {
-                "description": "Permiso: `movies:update`. Para que la sincronizaci\u00f3n con SWAPI no sobrescriba la edici\u00f3n, enviar `syncLocked: true`; si se omite, el bloqueo queda como estaba.",
+                "description": "Permiso: `movies:update`. Para que la sincronizaci\u00f3n con SWAPI no sobrescriba la edici\u00f3n, enviar `syncLocked: true`; si se omite, el bloqueo queda como estaba. Si se edita una pel\u00edcula de SWAPI sin bloquearla, la respuesta incluye un aviso en `warnings`.",
                 "operationId": "MoviesController_update",
                 "parameters": [
                     {
@@ -338,7 +338,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/MovieResponseDto"
+                                    "$ref": "#/components/schemas/UpdateMovieResponseDto"
                                 }
                             }
                         }
@@ -589,7 +589,7 @@
     },
     "info": {
         "title": "Star Wars Movies API",
-        "description": "\nAPI de gesti\u00f3n de pel\u00edculas de Star Wars, con datos sincronizados desde [SWAPI](https://www.swapi.tech).\n\n**C\u00f3mo probarla**\n1. `POST /auth/login` con el admin (`ADMIN_EMAIL` / `ADMIN_PASSWORD` del `.env`) o con un usuario creado en `POST /auth/signup` (rol REGULAR).\n2. Copiar el `accessToken` y cargarlo en **Authorize**.\n\n**Permisos por rol** (se pueden cambiar en runtime desde la base)\n| Permiso | REGULAR | ADMIN |\n|---|---|---|\n| `movies:list` | \u2705 | \u2705 |\n| `movies:read` (detalle) | \u2705 | \u274c (por consigna) |\n| `movies:create` / `movies:update` / `movies:delete` | \u274c | \u2705 |\n| `movies:sync` | \u274c | \u2705 |\n",
+        "description": "\nAPI de gesti\u00f3n de pel\u00edculas de Star Wars, con datos sincronizados desde [SWAPI](https://www.swapi.tech).\n\n**C\u00f3mo probarla**\n1. `POST /auth/login` con el admin (`ADMIN_EMAIL` / `ADMIN_PASSWORD` del `.env`) o con un usuario creado en `POST /auth/signup` (rol REGULAR).\n2. Copiar el `accessToken` y cargarlo en **Authorize**.\n\n**Permisos por rol** (se pueden cambiar en runtime desde la base)\n| Permiso | REGULAR | ADMIN |\n|---|---|---|\n| `movies:list` | \u2705 | \u2705 |\n| `movies:read` (detalle) | \u2705 | \u274c (por consigna) |\n| `movies:create` / `movies:update` / `movies:delete` | \u274c | \u2705 |\n| `movies:sync` | \u274c | \u2705 |\n| `movies:sync-metadata` (ver `externalId` y `syncLocked` en el listado) | \u274c | \u2705 |\n",
         "version": "1.0.0",
         "contact": {}
     },
@@ -765,6 +765,146 @@
                     "permissions"
                 ]
             },
+            "MovieListItemDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "title": {
+                        "type": "string",
+                        "example": "A New Hope"
+                    },
+                    "episodeId": {
+                        "type": "number",
+                        "example": 4,
+                        "nullable": true
+                    },
+                    "releaseDate": {
+                        "type": "string",
+                        "example": "1977-05-25"
+                    },
+                    "director": {
+                        "type": "string",
+                        "example": "George Lucas"
+                    },
+                    "externalId": {
+                        "type": "string",
+                        "example": "1",
+                        "nullable": true,
+                        "description": "Solo con el permiso `movies:sync-metadata`. Id en SWAPI; `null` si la cre\u00f3 un admin."
+                    },
+                    "syncLocked": {
+                        "type": "boolean",
+                        "description": "Solo con el permiso `movies:sync-metadata`. `true` = la sincronizaci\u00f3n no la modifica."
+                    }
+                },
+                "required": [
+                    "id",
+                    "title",
+                    "episodeId",
+                    "releaseDate",
+                    "director"
+                ]
+            },
+            "MovieDetailDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "title": {
+                        "type": "string",
+                        "example": "A New Hope"
+                    },
+                    "episodeId": {
+                        "type": "number",
+                        "example": 4,
+                        "nullable": true
+                    },
+                    "director": {
+                        "type": "string",
+                        "example": "George Lucas"
+                    },
+                    "producer": {
+                        "type": "string",
+                        "example": "Gary Kurtz, Rick McCallum"
+                    },
+                    "releaseDate": {
+                        "type": "string",
+                        "example": "1977-05-25"
+                    },
+                    "openingCrawl": {
+                        "type": "string",
+                        "example": "It is a period of civil war...",
+                        "nullable": true
+                    },
+                    "createdAt": {
+                        "format": "date-time",
+                        "type": "string"
+                    },
+                    "updatedAt": {
+                        "format": "date-time",
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "title",
+                    "episodeId",
+                    "director",
+                    "producer",
+                    "releaseDate",
+                    "openingCrawl",
+                    "createdAt",
+                    "updatedAt"
+                ]
+            },
+            "CreateMovieDto": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "example": "The Mandalorian: The Movie",
+                        "maxLength": 255
+                    },
+                    "episodeId": {
+                        "type": "object",
+                        "example": 7,
+                        "minimum": 1,
+                        "nullable": true
+                    },
+                    "director": {
+                        "type": "string",
+                        "example": "Jon Favreau",
+                        "maxLength": 255
+                    },
+                    "producer": {
+                        "type": "string",
+                        "example": "Kathleen Kennedy",
+                        "maxLength": 255
+                    },
+                    "releaseDate": {
+                        "type": "string",
+                        "example": "2026-05-22",
+                        "description": "Fecha en formato YYYY-MM-DD"
+                    },
+                    "openingCrawl": {
+                        "type": "object",
+                        "example": "A long time ago...",
+                        "maxLength": 10000,
+                        "nullable": true
+                    }
+                },
+                "required": [
+                    "title",
+                    "director",
+                    "producer",
+                    "releaseDate"
+                ]
+            },
             "MovieResponseDto": {
                 "type": "object",
                 "properties": {
@@ -831,49 +971,6 @@
                     "updatedAt"
                 ]
             },
-            "CreateMovieDto": {
-                "type": "object",
-                "properties": {
-                    "title": {
-                        "type": "string",
-                        "example": "The Mandalorian: The Movie",
-                        "maxLength": 255
-                    },
-                    "episodeId": {
-                        "type": "object",
-                        "example": 7,
-                        "minimum": 1,
-                        "nullable": true
-                    },
-                    "director": {
-                        "type": "string",
-                        "example": "Jon Favreau",
-                        "maxLength": 255
-                    },
-                    "producer": {
-                        "type": "string",
-                        "example": "Kathleen Kennedy",
-                        "maxLength": 255
-                    },
-                    "releaseDate": {
-                        "type": "string",
-                        "example": "2026-05-22",
-                        "description": "Fecha en formato YYYY-MM-DD"
-                    },
-                    "openingCrawl": {
-                        "type": "object",
-                        "example": "A long time ago...",
-                        "maxLength": 10000,
-                        "nullable": true
-                    }
-                },
-                "required": [
-                    "title",
-                    "director",
-                    "producer",
-                    "releaseDate"
-                ]
-            },
             "UpdateMovieDto": {
                 "type": "object",
                 "properties": {
@@ -909,6 +1006,81 @@
                         "description": "Excluye (`true`) o reincorpora (`false`) la pel\u00edcula en la sincronizaci\u00f3n con SWAPI. Si se omite, el bloqueo queda como estaba: editar una pel\u00edcula de SWAPI sin bloquearla implica que la pr\u00f3xima sincronizaci\u00f3n la sobrescriba."
                     }
                 }
+            },
+            "UpdateMovieResponseDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "format": "uuid"
+                    },
+                    "title": {
+                        "type": "string",
+                        "example": "A New Hope"
+                    },
+                    "episodeId": {
+                        "type": "number",
+                        "example": 4,
+                        "nullable": true
+                    },
+                    "director": {
+                        "type": "string",
+                        "example": "George Lucas"
+                    },
+                    "producer": {
+                        "type": "string",
+                        "example": "Gary Kurtz, Rick McCallum"
+                    },
+                    "releaseDate": {
+                        "type": "string",
+                        "example": "1977-05-25"
+                    },
+                    "openingCrawl": {
+                        "type": "string",
+                        "example": "It is a period of civil war...",
+                        "nullable": true
+                    },
+                    "externalId": {
+                        "type": "string",
+                        "example": "1",
+                        "nullable": true,
+                        "description": "Id en SWAPI. `null` si la cre\u00f3 un admin."
+                    },
+                    "syncLocked": {
+                        "type": "boolean",
+                        "description": "`true` = la sincronizaci\u00f3n con SWAPI no la modifica"
+                    },
+                    "createdAt": {
+                        "format": "date-time",
+                        "type": "string"
+                    },
+                    "updatedAt": {
+                        "format": "date-time",
+                        "type": "string"
+                    },
+                    "warnings": {
+                        "description": "Avisos sobre la edici\u00f3n. Por ejemplo, si se edit\u00f3 una pel\u00edcula de SWAPI sin bloquearla, la pr\u00f3xima sincronizaci\u00f3n sobrescribir\u00e1 los cambios.",
+                        "example": [],
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "title",
+                    "episodeId",
+                    "director",
+                    "producer",
+                    "releaseDate",
+                    "openingCrawl",
+                    "externalId",
+                    "syncLocked",
+                    "createdAt",
+                    "updatedAt",
+                    "warnings"
+                ]
             },
             "SyncSummaryDto": {
                 "type": "object",

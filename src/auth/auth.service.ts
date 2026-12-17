@@ -6,10 +6,10 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { PermissionsProvider } from '../authorization/permissions.provider.js';
 import { RolesRepository } from '../authorization/roles.repository.js';
-import { PasswordHasher } from '../common/security/password-hasher.js';
+import { PasswordHasher } from './password-hasher.js';
 import { AppConfigService } from '../config/app-config.service.js';
 import { UsersRepository } from '../users/users.repository.js';
-import type { AuthenticatedUser } from './authenticated-user.js';
+import type { AuthenticatedUser } from '../users/authenticated-user.js';
 import type {
   MeResponseDto,
   SignupResponseDto,
@@ -42,7 +42,7 @@ export class AuthService {
     const user = await this.users.create(
       email,
       await this.hasher.hash(password),
-      role.id,
+      role,
     );
     return {
       id: user.id,
