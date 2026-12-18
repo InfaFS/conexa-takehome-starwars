@@ -93,6 +93,8 @@ Los guards son globales (`APP_GUARD`) y se ejecutan en este orden: rate limit �
 | `adminer` | interfaz web para la base, útil para cambiar roles y permisos en runtime (ADR 0001) |
 | `db-test` | PostgreSQL efímero (en `tmpfs`) para los e2e, en un perfil aparte |
 
+Los puertos se publican solo en `127.0.0.1` (no en `0.0.0.0`): la API, la base y Adminer son accesibles desde la propia máquina y no desde la red local, porque las credenciales de desarrollo son públicas. Entre contenedores se comunican por la red de compose, por nombre de servicio (`db:5432`).
+
 El `Makefile` es el punto de entrada para el día a día, con cinco comandos: `up`, `down` (baja y borra los datos), `restart`, `logs` y `test` (lint, unitarios y e2e dentro de Docker).
 
 ### Datos iniciales
