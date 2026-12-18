@@ -16,7 +16,14 @@ export class CreateMovieDto {
   @MaxLength(255)
   title: string;
 
-  @ApiPropertyOptional({ example: 7, minimum: 1, nullable: true })
+  // `number | null` y `string | null` llegan a Swagger como `Object` (la
+  // metadata de TypeScript no representa uniones): el tipo va explícito.
+  @ApiPropertyOptional({
+    type: 'integer',
+    example: 7,
+    minimum: 1,
+    nullable: true,
+  })
   @IsOptional()
   @IsInt()
   @Min(1)
@@ -43,6 +50,7 @@ export class CreateMovieDto {
   releaseDate: string;
 
   @ApiPropertyOptional({
+    type: String,
     example: 'A long time ago...',
     maxLength: 10_000,
     nullable: true,

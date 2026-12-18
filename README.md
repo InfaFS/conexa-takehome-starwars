@@ -83,6 +83,7 @@ curl -s -X POST localhost:3000/movies -H "authorization: Bearer $ADMIN" -H 'cont
 | PATCH | `/movies/:id` | `movies:update` | Actualizar película: solo admin |
 | DELETE | `/movies/:id` | `movies:delete` | Eliminar película (soft delete): solo admin |
 | POST | `/movies/sync` | `movies:sync` | Sincronizar con SWAPI: solo admin |
+| GET | `/` | público | Bienvenida: `{ status: "ok", message: "Welcome to a galaxy far, far away...", docs: "/docs" }` |
 | GET | `/health` · `/ready` | público | Liveness · readiness (verifica la base) |
 
 Los errores siempre tienen el mismo formato:
@@ -94,6 +95,10 @@ Los errores siempre tienen el mismo formato:
 ---
 
 ## Autenticación y autorización
+
+![Modelo de datos: usuarios, roles, permisos y películas](docs/diagrams/er.jpg)
+
+Cada usuario tiene **exactamente un rol** (N:1) y cada rol tiene **muchos permisos** a través de `role_permissions` (N:M). `movies` es independiente. Fuente del diagrama: [`docs/diagrams/er.dot`](docs/diagrams/er.dot).
 
 - **JWT** (HS256) que lleva **solo el id del usuario**. En cada request se resuelven el usuario actual, su rol y los permisos de ese rol, así que cambiarle el rol a alguien o eliminarlo tiene efecto sin esperar a que venza el token.
 - **Permisos, no roles:** los endpoints exigen permisos (`@RequirePermissions('movies:create')`), y la asignación de permisos a cada rol vive en la base (`role_permissions`). Para **cambiar accesos en runtime, sin redeploy**, alcanza con editar esa tabla, por ejemplo desde Adminer:

@@ -8,6 +8,12 @@ import {
 import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../authorization/access.decorators.js';
 
+export interface WelcomeResponse {
+  status: 'ok';
+  message: string;
+  docs: string;
+}
+
 @ApiTags('health')
 @Controller()
 @Public()
@@ -17,6 +23,16 @@ export class HealthController {
     private readonly health: HealthCheckService,
     private readonly db: TypeOrmHealthIndicator,
   ) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Bienvenida: la API está en línea' })
+  welcome(): WelcomeResponse {
+    return {
+      status: 'ok',
+      message: 'Welcome to a galaxy far, far away...',
+      docs: '/docs',
+    };
+  }
 
   @Get('health')
   @ApiOperation({

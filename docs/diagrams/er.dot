@@ -1,0 +1,105 @@
+// Diagrama entidad-relación de la base (ADR 0001).
+// Regenerar: dot -Tpng -Gdpi=150 docs/diagrams/er.dot | magick - -quality 92 docs/diagrams/er.jpg
+// Notación pata de gallo: ‖ = exactamente uno, o< = cero o muchos.
+digraph ER {
+  graph [rankdir=LR, bgcolor="white", pad="0.4", nodesep="0.5", ranksep="0.9",
+         fontname="DejaVu Sans", fontsize=20, labelloc="t",
+         label=<<b>Star Wars Movies API: modelo de datos</b><br/><font point-size="12" color="#555555">PostgreSQL 17 · migraciones en src/database/migrations · ADR 0001</font><br/> >];
+  node  [shape=plain, fontname="DejaVu Sans", fontsize=11];
+  edge  [fontname="DejaVu Sans", fontsize=10, color="#444444", penwidth=1.4, dir=both];
+
+  users [label=<
+    <table border="0" cellborder="1" cellspacing="0" cellpadding="5" color="#2f4b7c">
+      <tr><td colspan="3" bgcolor="#2f4b7c"><font color="white"><b>users</b></font></td></tr>
+      <tr><td bgcolor="#e8edf6"><b>PK</b></td><td align="left" balign="left">id</td><td align="left" balign="left">uuid</td></tr>
+      <tr><td bgcolor="#e8edf6"><b>UK</b></td><td align="left" balign="left">email</td><td align="left" balign="left">varchar · UNIQUE (LOWER(email))</td></tr>
+      <tr><td></td><td align="left" balign="left">password_hash</td><td align="left" balign="left">varchar · scrypt</td></tr>
+      <tr><td bgcolor="#e8edf6"><b>FK</b></td><td align="left" balign="left">role_id</td><td align="left" balign="left" port="role_id">uuid NOT NULL → roles.id<br/>ON DELETE RESTRICT · índice</td></tr>
+      <tr><td></td><td align="left" balign="left">created_at</td><td align="left" balign="left">timestamptz</td></tr>
+      <tr><td></td><td align="left" balign="left">updated_at</td><td align="left" balign="left">timestamptz</td></tr>
+    </table>>];
+
+  roles [label=<
+    <table border="0" cellborder="1" cellspacing="0" cellpadding="5" color="#2f4b7c">
+      <tr><td colspan="3" bgcolor="#2f4b7c"><font color="white"><b>roles</b></font></td></tr>
+      <tr><td bgcolor="#e8edf6" port="id_l"><b>PK</b></td><td align="left" balign="left">id</td><td align="left" balign="left" port="id_r">uuid</td></tr>
+      <tr><td bgcolor="#e8edf6"><b>UK</b></td><td align="left" balign="left">name</td><td align="left" balign="left">varchar · ADMIN, REGULAR, JEDI, SITH</td></tr>
+      <tr><td></td><td align="left" balign="left">description</td><td align="left" balign="left">varchar NULL</td></tr>
+      <tr><td></td><td align="left" balign="left">created_at</td><td align="left" balign="left">timestamptz</td></tr>
+      <tr><td></td><td align="left" balign="left">updated_at</td><td align="left" balign="left">timestamptz</td></tr>
+    </table>>];
+
+  role_permissions [label=<
+    <table border="0" cellborder="1" cellspacing="0" cellpadding="5" color="#665191">
+      <tr><td colspan="3" bgcolor="#665191"><font color="white"><b>role_permissions</b></font><br/><font color="white" point-size="9">tabla intermedia N:M</font></td></tr>
+      <tr><td bgcolor="#efeaf7" port="role_l"><b>PK, FK</b></td><td align="left" balign="left">role_id</td><td align="left" balign="left">uuid → roles.id<br/>ON DELETE CASCADE</td></tr>
+      <tr><td bgcolor="#efeaf7" port="perm_l"><b>PK, FK</b></td><td align="left" balign="left">permission_id</td><td align="left" balign="left" port="perm_r">uuid → permissions.id<br/>ON DELETE CASCADE · índice</td></tr>
+    </table>>];
+
+  permissions [label=<
+    <table border="0" cellborder="1" cellspacing="0" cellpadding="5" color="#2f4b7c">
+      <tr><td colspan="3" bgcolor="#2f4b7c"><font color="white"><b>permissions</b></font></td></tr>
+      <tr><td bgcolor="#e8edf6" port="id_l"><b>PK</b></td><td align="left" balign="left">id</td><td align="left" balign="left">uuid</td></tr>
+      <tr><td bgcolor="#e8edf6"><b>UK</b></td><td align="left" balign="left">code</td><td align="left" balign="left">varchar · p. ej. movies:create</td></tr>
+      <tr><td></td><td align="left" balign="left">description</td><td align="left" balign="left">varchar</td></tr>
+    </table>>];
+
+  movies [label=<
+    <table border="0" cellborder="1" cellspacing="0" cellpadding="5" color="#a05195">
+      <tr><td colspan="3" bgcolor="#a05195"><font color="white"><b>movies</b></font><br/><font color="white" point-size="9">sin relaciones: catálogo independiente</font></td></tr>
+      <tr><td bgcolor="#f6e9f3"><b>PK</b></td><td align="left" balign="left">id</td><td align="left" balign="left">uuid</td></tr>
+      <tr><td bgcolor="#f6e9f3"><b>UK</b></td><td align="left" balign="left">external_id</td><td align="left" balign="left">varchar NULL · uid de SWAPI<br/>NULL = creada a mano</td></tr>
+      <tr><td></td><td align="left" balign="left">sync_locked</td><td align="left" balign="left">boolean NOT NULL DEFAULT false</td></tr>
+      <tr><td></td><td align="left" balign="left">title</td><td align="left" balign="left">varchar NOT NULL</td></tr>
+      <tr><td></td><td align="left" balign="left">episode_id</td><td align="left" balign="left">int NULL</td></tr>
+      <tr><td></td><td align="left" balign="left">director</td><td align="left" balign="left">varchar NOT NULL</td></tr>
+      <tr><td></td><td align="left" balign="left">producer</td><td align="left" balign="left">varchar NOT NULL</td></tr>
+      <tr><td></td><td align="left" balign="left">release_date</td><td align="left" balign="left">date NOT NULL</td></tr>
+      <tr><td></td><td align="left" balign="left">opening_crawl</td><td align="left" balign="left">text NULL</td></tr>
+      <tr><td></td><td align="left" balign="left">created_at</td><td align="left" balign="left">timestamptz</td></tr>
+      <tr><td></td><td align="left" balign="left">updated_at</td><td align="left" balign="left">timestamptz</td></tr>
+      <tr><td></td><td align="left" balign="left">deleted_at</td><td align="left" balign="left">timestamptz NULL · soft delete</td></tr>
+    </table>>];
+
+  matrix [label=<
+    <table border="0" cellborder="1" cellspacing="0" cellpadding="4" color="#888888">
+      <tr><td colspan="5" bgcolor="#444444"><font color="white"><b>Permisos de cada rol (datos iniciales, editables en runtime)</b></font></td></tr>
+      <tr><td bgcolor="#eeeeee" align="left"><b>permissions.code</b></td><td bgcolor="#eeeeee"><b>ADMIN</b></td><td bgcolor="#eeeeee"><b>REGULAR</b></td><td bgcolor="#eeeeee"><b>JEDI</b></td><td bgcolor="#eeeeee"><b>SITH</b></td></tr>
+      <tr><td align="left" balign="left">movies:list</td><td>✔</td><td>✔</td><td>✔</td><td>✔</td></tr>
+      <tr><td align="left" balign="left">movies:read</td><td></td><td>✔</td><td>✔</td><td>✔</td></tr>
+      <tr><td align="left" balign="left">movies:create</td><td>✔</td><td></td><td></td><td></td></tr>
+      <tr><td align="left" balign="left">movies:update</td><td>✔</td><td></td><td></td><td></td></tr>
+      <tr><td align="left" balign="left">movies:delete</td><td>✔</td><td></td><td></td><td></td></tr>
+      <tr><td align="left" balign="left">movies:sync</td><td>✔</td><td></td><td></td><td></td></tr>
+      <tr><td align="left" balign="left">movies:sync-metadata</td><td>✔</td><td></td><td></td><td></td></tr>
+      <tr><td align="left" balign="left">movies:jedi-commentary</td><td></td><td></td><td>✔</td><td></td></tr>
+      <tr><td align="left" balign="left">movies:sith-commentary</td><td></td><td></td><td></td><td>✔</td></tr>
+      <tr><td colspan="5" align="left"><font point-size="9">El signup asigna REGULAR · el admin se crea por seed · JEDI y SITH: easter egg (ADR 0005)</font></td></tr>
+    </table>>];
+
+  legend [label=<
+    <table border="0" cellborder="0" cellspacing="0" cellpadding="3">
+      <tr><td align="left" balign="left"><b>Cardinalidad (pata de gallo)</b></td></tr>
+      <tr><td align="left" balign="left">‖  exactamente uno (1)</td></tr>
+      <tr><td align="left" balign="left">o&lt;  cero o muchos (0..N)</td></tr>
+      <tr><td align="left" balign="left"><b>PK</b> clave primaria · <b>FK</b> clave foránea · <b>UK</b> único</td></tr>
+    </table>>];
+
+  // Cada usuario tiene exactamente un rol; un rol tiene 0..N usuarios.
+  users:role_id -> roles:id_l [arrowtail=crowodot, arrowhead=teetee,
+    label=<<b>N : 1</b><br/>cada usuario tiene 1 rol<br/>un rol tiene 0..N usuarios>];
+
+  // roles N:M permissions, resuelta con role_permissions.
+  roles:id_r -> role_permissions:role_l [arrowtail=teetee, arrowhead=crowodot,
+    label=<<b>1 : N</b><br/>un rol tiene 0..N permisos>];
+  role_permissions:perm_r -> permissions:id_l [arrowtail=crowodot, arrowhead=teetee,
+    label=<<b>N : 1</b><br/>un permiso está en 0..N roles>];
+
+  // Layout: fila de arriba, la cadena de autorización; abajo, movies, la matriz y la leyenda.
+  { rank=same; users; movies; }
+  { rank=same; roles; matrix; }
+  { rank=same; permissions; legend; }
+  users -> movies [style=invis, dir=none];
+  roles -> matrix [style=invis, dir=none];
+  permissions -> legend [style=invis, dir=none];
+}

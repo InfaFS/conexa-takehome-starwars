@@ -1006,6 +1006,21 @@
                 ]
             }
         },
+        "/": {
+            "get": {
+                "operationId": "HealthController_welcome",
+                "parameters": [],
+                "responses": {
+                    "200": {
+                        "description": ""
+                    }
+                },
+                "summary": "Bienvenida: la API est\u00e1 en l\u00ednea",
+                "tags": [
+                    "health"
+                ]
+            }
+        },
         "/health": {
             "get": {
                 "operationId": "HealthController_liveness",
@@ -1397,7 +1412,7 @@
                         "maxLength": 255
                     },
                     "episodeId": {
-                        "type": "object",
+                        "type": "integer",
                         "example": 7,
                         "minimum": 1,
                         "nullable": true
@@ -1418,7 +1433,7 @@
                         "description": "Fecha en formato YYYY-MM-DD"
                     },
                     "openingCrawl": {
-                        "type": "object",
+                        "type": "string",
                         "example": "A long time ago...",
                         "maxLength": 10000,
                         "nullable": true
@@ -1502,33 +1517,39 @@
                 "properties": {
                     "title": {
                         "type": "string",
+                        "example": "Star Wars: A New Hope",
                         "maxLength": 255
                     },
                     "episodeId": {
-                        "type": "object",
+                        "type": "integer",
+                        "example": 4,
                         "minimum": 1,
                         "nullable": true
                     },
                     "director": {
                         "type": "string",
+                        "example": "George Lucas",
                         "maxLength": 255
                     },
                     "producer": {
                         "type": "string",
+                        "example": "Gary Kurtz, Rick McCallum",
                         "maxLength": 255
                     },
                     "releaseDate": {
                         "type": "string",
-                        "example": "2026-05-22",
+                        "example": "1977-05-25",
                         "description": "Fecha en formato YYYY-MM-DD"
                     },
                     "openingCrawl": {
-                        "type": "object",
+                        "type": "string",
+                        "example": "It is a period of civil war...",
                         "maxLength": 10000,
                         "nullable": true
                     },
                     "syncLocked": {
                         "type": "boolean",
+                        "example": true,
                         "description": "Excluye (`true`) o reincorpora (`false`) la pel\u00edcula en la sincronizaci\u00f3n con SWAPI. Si se omite, el bloqueo queda como estaba: editar una pel\u00edcula de SWAPI sin bloquearla implica que la pr\u00f3xima sincronizaci\u00f3n la sobrescriba."
                     }
                 }

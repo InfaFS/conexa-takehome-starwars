@@ -130,7 +130,12 @@ describe('Auth (e2e)', () => {
     });
   });
 
-  it('expone health, readiness y la documentación sin autenticación', async () => {
+  it('expone la bienvenida, health, readiness y la documentación sin autenticación', async () => {
+    await ctx.http().get('/').expect(200, {
+      status: 'ok',
+      message: 'Welcome to a galaxy far, far away...',
+      docs: '/docs',
+    });
     await ctx.http().get('/health').expect(200, { status: 'ok' });
     await ctx.http().get('/ready').expect(200);
     const { body } = await ctx.http().get('/docs-json').expect(200);

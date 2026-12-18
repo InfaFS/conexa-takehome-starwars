@@ -21,6 +21,10 @@
 
 ## 2. Esquema de usuarios y autorización
 
+![Diagrama entidad-relación](../diagrams/er.jpg)
+
+Fuente: [`docs/diagrams/er.dot`](../diagrams/er.dot) (Graphviz).
+
 ```
 users ──role_id (FK, N:1)──> roles ──N:M──> permissions
                                  (role_permissions)
