@@ -7,8 +7,6 @@ import {
   Post,
 } from '@nestjs/common';
 import {
-  ApiBadGatewayResponse,
-  ApiConflictResponse,
   ApiOkResponse,
   ApiOperation,
   ApiProperty,
@@ -16,7 +14,7 @@ import {
 } from '@nestjs/swagger';
 import { Permission } from '../authorization/permissions.js';
 import { RequirePermissions } from '../authorization/access.decorators.js';
-import { ErrorResponseDto } from '../common/dto/error-response.dto.js';
+import { ApiErrorResponse } from '../common/swagger/api-error-response.js';
 import { MoviesSourceError } from './movies-source.js';
 import {
   MoviesSyncService,
@@ -57,13 +55,18 @@ export class MoviesSyncController {
       'salvo las bloqueadas (`syncLocked`) o borradas. Ver docs/adr/0003-sincronizacion-swapi.md.',
   })
   @ApiOkResponse({ type: SyncSummaryDto })
-  @ApiConflictResponse({
-    type: ErrorResponseDto,
+  @ApiErrorResponse({
+    status: HttpStatus.CONFLICT,
     description: 'Ya hay una sincronización en curso',
+    message: 'Ya hay una sincronización en curso',
+    path: '/movies/sync',
   })
-  @ApiBadGatewayResponse({
-    type: ErrorResponseDto,
-    description: 'SWAPI falló o respondió algo inválido',
+  @ApiErrorResponse({
+    status: HttpStatus.BAD_GATEWAY,
+    description:
+      'SWAPI falló o respondió algo inválido. No se aplica ningún cambio.',
+    message: 'SWAPI respondió HTTP 503',
+    path: '/movies/sync',
   })
   async run(): Promise<SyncSummary> {
     try {

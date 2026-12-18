@@ -33,6 +33,16 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 400,
+                                    "error": "BAD_REQUEST",
+                                    "message": [
+                                        "email debe ser un email v\u00e1lido",
+                                        "password debe tener al menos 8 caracteres"
+                                    ],
+                                    "path": "/auth/signup",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
                                 }
                             }
                         }
@@ -43,16 +53,30 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 409,
+                                    "error": "CONFLICT",
+                                    "message": "El email ya est\u00e1 registrado",
+                                    "path": "/auth/signup",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
                                 }
                             }
                         }
                     },
                     "429": {
-                        "description": "",
+                        "description": "M\u00e1s de THROTTLE_AUTH_LIMIT intentos por minuto desde la misma IP",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 429,
+                                    "error": "TOO_MANY_REQUESTS",
+                                    "message": "ThrottlerException: Too Many Requests",
+                                    "path": "/auth/signup",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
                                 }
                             }
                         }
@@ -95,26 +119,49 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 400,
+                                    "error": "BAD_REQUEST",
+                                    "message": [
+                                        "email debe ser un email v\u00e1lido"
+                                    ],
+                                    "path": "/auth/login",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
                                 }
                             }
                         }
                     },
                     "401": {
-                        "description": "Email o contrase\u00f1a incorrectos",
+                        "description": "Email o contrase\u00f1a incorrectos (mismo mensaje en los dos casos, para no revelar qu\u00e9 emails existen)",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 401,
+                                    "error": "UNAUTHORIZED",
+                                    "message": "Email o contrase\u00f1a incorrectos",
+                                    "path": "/auth/login",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
                                 }
                             }
                         }
                     },
                     "429": {
-                        "description": "",
+                        "description": "M\u00e1s de THROTTLE_AUTH_LIMIT intentos por minuto desde la misma IP",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 429,
+                                    "error": "TOO_MANY_REQUESTS",
+                                    "message": "ThrottlerException: Too Many Requests",
+                                    "path": "/auth/login",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
                                 }
                             }
                         }
@@ -142,7 +189,55 @@
                         }
                     },
                     "401": {
-                        "description": "Falta el token o es inv\u00e1lido"
+                        "description": "Falta el token, o es inv\u00e1lido o est\u00e1 vencido. Mensajes: \"Falta el token de acceso\" o \"Token inv\u00e1lido o vencido\".",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 401,
+                                    "error": "UNAUTHORIZED",
+                                    "message": "Token inv\u00e1lido o vencido",
+                                    "path": "/auth/me",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Se super\u00f3 el l\u00edmite de requests por minuto (por IP)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 429,
+                                    "error": "TOO_MANY_REQUESTS",
+                                    "message": "ThrottlerException: Too Many Requests",
+                                    "path": "/auth/me",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "No se pudo verificar la autenticaci\u00f3n o la autorizaci\u00f3n (la base no responde): se deniega por seguridad",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 503,
+                                    "error": "SERVICE_UNAVAILABLE",
+                                    "message": "No se pudo verificar la autorizaci\u00f3n",
+                                    "path": "/auth/me",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -176,10 +271,72 @@
                         }
                     },
                     "401": {
-                        "description": "Falta el token o es inv\u00e1lido"
+                        "description": "Falta el token, o es inv\u00e1lido o est\u00e1 vencido. Mensajes: \"Falta el token de acceso\" o \"Token inv\u00e1lido o vencido\".",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 401,
+                                    "error": "UNAUTHORIZED",
+                                    "message": "Token inv\u00e1lido o vencido",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
                     },
                     "403": {
-                        "description": "El rol del usuario no tiene el permiso: movies:list"
+                        "description": "El rol del usuario no tiene el permiso: movies:list",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 403,
+                                    "error": "FORBIDDEN",
+                                    "message": "Acceso denegado",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Se super\u00f3 el l\u00edmite de requests por minuto (por IP)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 429,
+                                    "error": "TOO_MANY_REQUESTS",
+                                    "message": "ThrottlerException: Too Many Requests",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "No se pudo verificar la autenticaci\u00f3n o la autorizaci\u00f3n (la base no responde): se deniega por seguridad",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 503,
+                                    "error": "SERVICE_UNAVAILABLE",
+                                    "message": "No se pudo verificar la autorizaci\u00f3n",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -223,15 +380,87 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 400,
+                                    "error": "BAD_REQUEST",
+                                    "message": [
+                                        "title should not be empty",
+                                        "releaseDate debe ser una fecha v\u00e1lida con formato YYYY-MM-DD"
+                                    ],
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
                                 }
                             }
                         }
                     },
                     "401": {
-                        "description": "Falta el token o es inv\u00e1lido"
+                        "description": "Falta el token, o es inv\u00e1lido o est\u00e1 vencido. Mensajes: \"Falta el token de acceso\" o \"Token inv\u00e1lido o vencido\".",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 401,
+                                    "error": "UNAUTHORIZED",
+                                    "message": "Token inv\u00e1lido o vencido",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
                     },
                     "403": {
-                        "description": "El rol del usuario no tiene el permiso: movies:create"
+                        "description": "El rol del usuario no tiene el permiso: movies:create",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 403,
+                                    "error": "FORBIDDEN",
+                                    "message": "Acceso denegado",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Se super\u00f3 el l\u00edmite de requests por minuto (por IP)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 429,
+                                    "error": "TOO_MANY_REQUESTS",
+                                    "message": "ThrottlerException: Too Many Requests",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "No se pudo verificar la autenticaci\u00f3n o la autorizaci\u00f3n (la base no responde): se deniega por seguridad",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 503,
+                                    "error": "SERVICE_UNAVAILABLE",
+                                    "message": "No se pudo verificar la autorizaci\u00f3n",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
                     }
                 },
                 "security": [
@@ -277,22 +506,98 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 400,
+                                    "error": "BAD_REQUEST",
+                                    "message": "Validation failed (uuid is expected)",
+                                    "path": "/movies/abc",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
                                 }
                             }
                         }
                     },
                     "401": {
-                        "description": "Falta el token o es inv\u00e1lido"
-                    },
-                    "403": {
-                        "description": "El rol del usuario no tiene el permiso: movies:read"
-                    },
-                    "404": {
-                        "description": "",
+                        "description": "Falta el token, o es inv\u00e1lido o est\u00e1 vencido. Mensajes: \"Falta el token de acceso\" o \"Token inv\u00e1lido o vencido\".",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 401,
+                                    "error": "UNAUTHORIZED",
+                                    "message": "Token inv\u00e1lido o vencido",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "El rol del usuario no tiene el permiso: movies:read",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 403,
+                                    "error": "FORBIDDEN",
+                                    "message": "Acceso denegado",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No existe o fue eliminada",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 404,
+                                    "error": "NOT_FOUND",
+                                    "message": "Pel\u00edcula no encontrada",
+                                    "path": "/movies/5a6a0000-0000-4000-8000-000000000004",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Se super\u00f3 el l\u00edmite de requests por minuto (por IP)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 429,
+                                    "error": "TOO_MANY_REQUESTS",
+                                    "message": "ThrottlerException: Too Many Requests",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "No se pudo verificar la autenticaci\u00f3n o la autorizaci\u00f3n (la base no responde): se deniega por seguridad",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 503,
+                                    "error": "SERVICE_UNAVAILABLE",
+                                    "message": "No se pudo verificar la autorizaci\u00f3n",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
                                 }
                             }
                         }
@@ -344,27 +649,103 @@
                         }
                     },
                     "400": {
-                        "description": "Datos inv\u00e1lidos",
+                        "description": "Datos inv\u00e1lidos, body vac\u00edo o id que no es UUID",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 400,
+                                    "error": "BAD_REQUEST",
+                                    "message": "Envi\u00e1 al menos un campo para actualizar",
+                                    "path": "/movies/5a6a0000-0000-4000-8000-000000000004",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
                                 }
                             }
                         }
                     },
                     "401": {
-                        "description": "Falta el token o es inv\u00e1lido"
-                    },
-                    "403": {
-                        "description": "El rol del usuario no tiene el permiso: movies:update"
-                    },
-                    "404": {
-                        "description": "",
+                        "description": "Falta el token, o es inv\u00e1lido o est\u00e1 vencido. Mensajes: \"Falta el token de acceso\" o \"Token inv\u00e1lido o vencido\".",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 401,
+                                    "error": "UNAUTHORIZED",
+                                    "message": "Token inv\u00e1lido o vencido",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "El rol del usuario no tiene el permiso: movies:update",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 403,
+                                    "error": "FORBIDDEN",
+                                    "message": "Acceso denegado",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No existe o fue eliminada",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 404,
+                                    "error": "NOT_FOUND",
+                                    "message": "Pel\u00edcula no encontrada",
+                                    "path": "/movies/5a6a0000-0000-4000-8000-000000000004",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Se super\u00f3 el l\u00edmite de requests por minuto (por IP)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 429,
+                                    "error": "TOO_MANY_REQUESTS",
+                                    "message": "ThrottlerException: Too Many Requests",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "No se pudo verificar la autenticaci\u00f3n o la autorizaci\u00f3n (la base no responde): se deniega por seguridad",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 503,
+                                    "error": "SERVICE_UNAVAILABLE",
+                                    "message": "No se pudo verificar la autorizaci\u00f3n",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
                                 }
                             }
                         }
@@ -399,17 +780,86 @@
                         "description": ""
                     },
                     "401": {
-                        "description": "Falta el token o es inv\u00e1lido"
-                    },
-                    "403": {
-                        "description": "El rol del usuario no tiene el permiso: movies:delete"
-                    },
-                    "404": {
-                        "description": "",
+                        "description": "Falta el token, o es inv\u00e1lido o est\u00e1 vencido. Mensajes: \"Falta el token de acceso\" o \"Token inv\u00e1lido o vencido\".",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 401,
+                                    "error": "UNAUTHORIZED",
+                                    "message": "Token inv\u00e1lido o vencido",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "El rol del usuario no tiene el permiso: movies:delete",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 403,
+                                    "error": "FORBIDDEN",
+                                    "message": "Acceso denegado",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No existe o fue eliminada",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 404,
+                                    "error": "NOT_FOUND",
+                                    "message": "Pel\u00edcula no encontrada",
+                                    "path": "/movies/5a6a0000-0000-4000-8000-000000000004",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Se super\u00f3 el l\u00edmite de requests por minuto (por IP)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 429,
+                                    "error": "TOO_MANY_REQUESTS",
+                                    "message": "ThrottlerException: Too Many Requests",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "No se pudo verificar la autenticaci\u00f3n o la autorizaci\u00f3n (la base no responde): se deniega por seguridad",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 503,
+                                    "error": "SERVICE_UNAVAILABLE",
+                                    "message": "No se pudo verificar la autorizaci\u00f3n",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
                                 }
                             }
                         }
@@ -443,10 +893,38 @@
                         }
                     },
                     "401": {
-                        "description": "Falta el token o es inv\u00e1lido"
+                        "description": "Falta el token, o es inv\u00e1lido o est\u00e1 vencido. Mensajes: \"Falta el token de acceso\" o \"Token inv\u00e1lido o vencido\".",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 401,
+                                    "error": "UNAUTHORIZED",
+                                    "message": "Token inv\u00e1lido o vencido",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
                     },
                     "403": {
-                        "description": "El rol del usuario no tiene el permiso: movies:sync"
+                        "description": "El rol del usuario no tiene el permiso: movies:sync",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 403,
+                                    "error": "FORBIDDEN",
+                                    "message": "Acceso denegado",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
                     },
                     "409": {
                         "description": "Ya hay una sincronizaci\u00f3n en curso",
@@ -454,16 +932,64 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 409,
+                                    "error": "CONFLICT",
+                                    "message": "Ya hay una sincronizaci\u00f3n en curso",
+                                    "path": "/movies/sync",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Se super\u00f3 el l\u00edmite de requests por minuto (por IP)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 429,
+                                    "error": "TOO_MANY_REQUESTS",
+                                    "message": "ThrottlerException: Too Many Requests",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
                                 }
                             }
                         }
                     },
                     "502": {
-                        "description": "SWAPI fall\u00f3 o respondi\u00f3 algo inv\u00e1lido",
+                        "description": "SWAPI fall\u00f3 o respondi\u00f3 algo inv\u00e1lido. No se aplica ning\u00fan cambio.",
                         "content": {
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 502,
+                                    "error": "BAD_GATEWAY",
+                                    "message": "SWAPI respondi\u00f3 HTTP 503",
+                                    "path": "/movies/sync",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "No se pudo verificar la autenticaci\u00f3n o la autorizaci\u00f3n (la base no responde): se deniega por seguridad",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponseDto"
+                                },
+                                "example": {
+                                    "statusCode": 503,
+                                    "error": "SERVICE_UNAVAILABLE",
+                                    "message": "No se pudo verificar la autorizaci\u00f3n",
+                                    "path": "/movies",
+                                    "timestamp": "2026-12-17T12:00:00.000Z"
                                 }
                             }
                         }
@@ -655,11 +1181,11 @@
                 "properties": {
                     "statusCode": {
                         "type": "number",
-                        "example": 404
+                        "description": "C\u00f3digo HTTP"
                     },
                     "error": {
                         "type": "string",
-                        "example": "NOT_FOUND"
+                        "description": "Nombre del status, por ejemplo NOT_FOUND"
                     },
                     "message": {
                         "oneOf": [
@@ -673,15 +1199,15 @@
                                 }
                             }
                         ],
-                        "example": "Pel\u00edcula no encontrada"
+                        "description": "Mensaje, o lista de errores de validaci\u00f3n"
                     },
                     "path": {
                         "type": "string",
-                        "example": "/movies/0b8f..."
+                        "description": "Ruta del request"
                     },
                     "timestamp": {
                         "type": "string",
-                        "example": "2026-12-17T12:00:00.000Z"
+                        "description": "Momento del error (ISO 8601)"
                     }
                 },
                 "required": [

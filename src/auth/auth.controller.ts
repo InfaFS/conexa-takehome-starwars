@@ -7,14 +7,10 @@ import {
   Post,
 } from '@nestjs/common';
 import {
-  ApiBadRequestResponse,
-  ApiConflictResponse,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
-  ApiTooManyRequestsResponse,
-  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import {
@@ -22,7 +18,7 @@ import {
   Public,
 } from '../authorization/access.decorators.js';
 import { CurrentUser } from './current-user.decorator.js';
-import { ErrorResponseDto } from '../common/dto/error-response.dto.js';
+import { ApiErrorResponse } from '../common/swagger/api-error-response.js';
 import type { AuthenticatedUser } from '../users/authenticated-user.js';
 import { AuthService } from './auth.service.js';
 import {
@@ -53,15 +49,28 @@ export class AuthController {
     description: 'Crea un usuario con el rol por defecto (REGULAR).',
   })
   @ApiCreatedResponse({ type: SignupResponseDto })
-  @ApiBadRequestResponse({
-    type: ErrorResponseDto,
+  @ApiErrorResponse({
+    status: HttpStatus.BAD_REQUEST,
     description: 'Datos inválidos',
+    message: [
+      'email debe ser un email válido',
+      'password debe tener al menos 8 caracteres',
+    ],
+    path: '/auth/signup',
   })
-  @ApiConflictResponse({
-    type: ErrorResponseDto,
+  @ApiErrorResponse({
+    status: HttpStatus.CONFLICT,
     description: 'El email ya está registrado',
+    message: 'El email ya está registrado',
+    path: '/auth/signup',
   })
-  @ApiTooManyRequestsResponse({ type: ErrorResponseDto })
+  @ApiErrorResponse({
+    status: HttpStatus.TOO_MANY_REQUESTS,
+    description:
+      'Más de THROTTLE_AUTH_LIMIT intentos por minuto desde la misma IP',
+    message: 'ThrottlerException: Too Many Requests',
+    path: '/auth/signup',
+  })
   signup(@Body() body: SignupDto): Promise<SignupResponseDto> {
     return this.auth.signup(body.email, body.password);
   }
@@ -74,15 +83,26 @@ export class AuthController {
     summary: 'Iniciar sesión y obtener un token de acceso (JWT)',
   })
   @ApiOkResponse({ type: TokenResponseDto })
-  @ApiBadRequestResponse({
-    type: ErrorResponseDto,
+  @ApiErrorResponse({
+    status: HttpStatus.BAD_REQUEST,
     description: 'Datos inválidos',
+    message: ['email debe ser un email válido'],
+    path: '/auth/login',
   })
-  @ApiUnauthorizedResponse({
-    type: ErrorResponseDto,
-    description: 'Email o contraseña incorrectos',
+  @ApiErrorResponse({
+    status: HttpStatus.UNAUTHORIZED,
+    description:
+      'Email o contraseña incorrectos (mismo mensaje en los dos casos, para no revelar qué emails existen)',
+    message: 'Email o contraseña incorrectos',
+    path: '/auth/login',
   })
-  @ApiTooManyRequestsResponse({ type: ErrorResponseDto })
+  @ApiErrorResponse({
+    status: HttpStatus.TOO_MANY_REQUESTS,
+    description:
+      'Más de THROTTLE_AUTH_LIMIT intentos por minuto desde la misma IP',
+    message: 'ThrottlerException: Too Many Requests',
+    path: '/auth/login',
+  })
   login(@Body() body: LoginDto): Promise<TokenResponseDto> {
     return this.auth.login(body.email, body.password);
   }

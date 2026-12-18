@@ -11,10 +11,8 @@ import {
   Post,
 } from '@nestjs/common';
 import {
-  ApiBadRequestResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
-  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
@@ -25,7 +23,7 @@ import {
   CurrentPermissions,
   RequirePermissions,
 } from '../authorization/access.decorators.js';
-import { ErrorResponseDto } from '../common/dto/error-response.dto.js';
+import { ApiErrorResponse } from '../common/swagger/api-error-response.js';
 import { CreateMovieDto } from './dto/create-movie.dto.js';
 import {
   MovieDetailDto,
@@ -78,11 +76,18 @@ export class MoviesController {
   })
   @MovieIdParam()
   @ApiOkResponse({ type: MovieDetailDto })
-  @ApiBadRequestResponse({
-    type: ErrorResponseDto,
+  @ApiErrorResponse({
+    status: HttpStatus.BAD_REQUEST,
     description: 'El id no es un UUID',
+    message: 'Validation failed (uuid is expected)',
+    path: '/movies/abc',
   })
-  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiErrorResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'No existe o fue eliminada',
+    message: 'Película no encontrada',
+    path: '/movies/5a6a0000-0000-4000-8000-000000000004',
+  })
   async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<MovieDetail> {
     return toMovieDetail(await this.movies.findOne(id));
   }
@@ -94,9 +99,14 @@ export class MoviesController {
     description: 'Permiso: `movies:create`.',
   })
   @ApiCreatedResponse({ type: MovieResponseDto })
-  @ApiBadRequestResponse({
-    type: ErrorResponseDto,
+  @ApiErrorResponse({
+    status: HttpStatus.BAD_REQUEST,
     description: 'Datos inválidos',
+    message: [
+      'title should not be empty',
+      'releaseDate debe ser una fecha válida con formato YYYY-MM-DD',
+    ],
+    path: '/movies',
   })
   create(@Body() body: CreateMovieDto): Promise<Movie> {
     return this.movies.create(body);
@@ -111,11 +121,18 @@ export class MoviesController {
   })
   @MovieIdParam()
   @ApiOkResponse({ type: UpdateMovieResponseDto })
-  @ApiBadRequestResponse({
-    type: ErrorResponseDto,
-    description: 'Datos inválidos',
+  @ApiErrorResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'Datos inválidos, body vacío o id que no es UUID',
+    message: 'Enviá al menos un campo para actualizar',
+    path: '/movies/5a6a0000-0000-4000-8000-000000000004',
   })
-  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiErrorResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'No existe o fue eliminada',
+    message: 'Película no encontrada',
+    path: '/movies/5a6a0000-0000-4000-8000-000000000004',
+  })
   async update(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: UpdateMovieDto,
@@ -134,7 +151,12 @@ export class MoviesController {
   })
   @MovieIdParam()
   @ApiNoContentResponse()
-  @ApiNotFoundResponse({ type: ErrorResponseDto })
+  @ApiErrorResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'No existe o fue eliminada',
+    message: 'Película no encontrada',
+    path: '/movies/5a6a0000-0000-4000-8000-000000000004',
+  })
   remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
     return this.movies.remove(id);
   }
