@@ -4,6 +4,7 @@ import {
   type OnApplicationBootstrap,
 } from '@nestjs/common';
 import { SnapshotCache } from '../common/cache/snapshot-cache.js';
+import { KeyedLock } from '../common/concurrency/keyed-lock.js';
 import { AppConfigService } from '../config/app-config.service.js';
 import type { Movie } from './movie.model.js';
 import { MoviesRepository } from './movies.repository.js';
@@ -12,11 +13,17 @@ import { MoviesRepository } from './movies.repository.js';
  * Catálogo de películas en memoria (ADR 0002): write-through en las
  * escrituras de la API, recarga completa tras el sync y TTL con
  * stale-while-revalidate para incorporar cambios hechos directo en la base.
+ *
+ * Las operaciones sobre una misma película (escrituras de la API y lecturas
+ * que caen a la base) corren de a una con `exclusive()`: así la caché se
+ * actualiza en el mismo orden en que se escribió la base, y una respuesta
+ * tardía no pisa un dato más nuevo ni revive una película borrada.
  */
 @Injectable()
 export class MoviesCache implements OnApplicationBootstrap {
   private readonly logger = new Logger(MoviesCache.name);
   private readonly cache: SnapshotCache<string, Movie>;
+  private readonly lock = new KeyedLock<string>();
 
   constructor(
     private readonly movies: MoviesRepository,
@@ -54,11 +61,22 @@ export class MoviesCache implements OnApplicationBootstrap {
     if (cached) {
       return cached;
     }
-    const movie = await this.movies.findActiveById(id);
-    if (movie) {
-      this.cache.set(id, movie);
-    }
-    return movie;
+    return this.exclusive(id, async () => {
+      const movie = await this.movies.findActiveById(id);
+      if (movie) {
+        this.cache.set(id, movie);
+      }
+      return movie;
+    });
+  }
+
+  /**
+   * Ejecuta `task` en exclusión mutua con las demás operaciones sobre la misma
+   * película. Las escrituras de la API escriben la base y actualizan la caché
+   * dentro de `task`.
+   */
+  exclusive<T>(id: string, task: () => Promise<T>): Promise<T> {
+    return this.lock.run(id, task);
   }
 
   set(movie: Movie): void {

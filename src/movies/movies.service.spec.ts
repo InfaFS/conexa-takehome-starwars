@@ -22,11 +22,20 @@ const movie = (overrides: Partial<Movie> = {}): Movie => ({
 
 describe('MoviesService', () => {
   const repository = { create: vi.fn(), update: vi.fn(), softDelete: vi.fn() };
-  const cache = { list: vi.fn(), get: vi.fn(), set: vi.fn(), delete: vi.fn() };
+  const cache = {
+    list: vi.fn(),
+    get: vi.fn(),
+    set: vi.fn(),
+    delete: vi.fn(),
+    exclusive: vi.fn(),
+  };
   let service: MoviesService;
 
   beforeEach(async () => {
     vi.resetAllMocks();
+    cache.exclusive.mockImplementation(
+      (_id: string, task: () => Promise<unknown>) => task(),
+    );
     const moduleRef = await Test.createTestingModule({
       providers: [
         MoviesService,
@@ -155,6 +164,12 @@ describe('MoviesService', () => {
       await service.remove('m1');
       expect(repository.softDelete).toHaveBeenCalledWith('m1');
       expect(cache.delete).toHaveBeenCalledWith('m1');
+    });
+
+    it('escribe la base y la caché en exclusión mutua por película', async () => {
+      repository.softDelete.mockResolvedValue(true);
+      await service.remove('m1');
+      expect(cache.exclusive).toHaveBeenCalledWith('m1', expect.any(Function));
     });
 
     it('responde 404 si no existe', async () => {

@@ -12,7 +12,7 @@ La API se construye con NestJS sobre el modelo de datos ([ADR 0001](0001-base-de
 src/
 ├── config/          configuración tipada, validada al arrancar
 ├── database/        conexión de TypeORM y migraciones (no conoce el dominio)
-├── common/          piezas genéricas: SnapshotCache, filtro de errores, errores de Postgres
+├── common/          piezas genéricas: SnapshotCache, KeyedLock, filtro de errores, errores de Postgres
 ├── health/          /health (liveness) y /ready (readiness)
 ├── users/           entidad User, su repositorio y el modelo AuthenticatedUser
 ├── authorization/   roles, permisos, PermissionsGuard, caché de permisos por rol y decoradores de acceso

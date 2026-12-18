@@ -65,19 +65,26 @@ export class MoviesService {
       throw new BadRequestException('Enviá al menos un campo para actualizar');
     }
 
-    const updated = await this.repository.update(id, changes);
-    if (!updated) {
+    // Base y caché en exclusión mutua por película: ver MoviesCache.exclusive().
+    const updated = await this.cache.exclusive(id, async () => {
+      const movie = await this.repository.update(id, changes);
+      if (movie) this.cache.set(movie);
       // No existe o está borrada: por las dudas, que tampoco quede en la caché.
-      this.cache.delete(id);
+      else this.cache.delete(id);
+      return movie;
+    });
+    if (!updated) {
       throw new NotFoundException('Película no encontrada');
     }
-    this.cache.set(updated);
     return { movie: updated, warnings: buildUpdateWarnings(updated, changes) };
   }
 
   async remove(id: string): Promise<void> {
-    const deleted = await this.repository.softDelete(id);
-    this.cache.delete(id);
+    const deleted = await this.cache.exclusive(id, async () => {
+      const result = await this.repository.softDelete(id);
+      this.cache.delete(id);
+      return result;
+    });
     if (!deleted) {
       throw new NotFoundException('Película no encontrada');
     }

@@ -160,7 +160,7 @@ Lo decide un **interceptor** (`ForceCommentaryInterceptor`) que mira el **permis
 make test        # todo en Docker: lint + unitarios + e2e
 ```
 
-- **Unitarios** (`src/**/*.spec.ts`): lógica de negocio y casos borde: guards de autenticación y permisos, caché (TTL, recargas concurrentes, contador de versión), cálculo del plan de sincronización, cliente de SWAPI (reintentos, validación), servicios y configuración.
+- **Unitarios** (`src/**/*.spec.ts`): lógica de negocio y casos borde: guards de autenticación y permisos, caché (TTL, recargas concurrentes, contador de versión, escrituras concurrentes sobre la misma película), cálculo del plan de sincronización, cliente de SWAPI (reintentos, validación), servicios y configuración.
 - **E2E** (`test/*.e2e-spec.ts`): la aplicación completa contra un **Postgres real**, con SWAPI reemplazado por un fake. Cubren la matriz de acceso por rol (401/403 en cada endpoint), el CRUD, las validaciones, el soft delete, los cambios de permisos en runtime y todas las reglas del sync.
 - **CI:** GitHub Actions corre lint, formato, build y ambas suites en cada push ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).
 
@@ -174,7 +174,7 @@ Los tests usan **Vitest**, el runner por defecto de NestJS 12, con una API compa
 src/
 ├── config/          variables de entorno validadas con zod al arrancar
 ├── database/        conexión de TypeORM y migraciones
-├── common/          piezas genéricas: SnapshotCache, filtro de errores
+├── common/          piezas genéricas: SnapshotCache, KeyedLock, filtro de errores
 ├── health/          /health y /ready
 ├── users/           entidad y repositorio de usuarios
 ├── authorization/   roles, permisos, PermissionsGuard y decoradores de acceso
@@ -190,6 +190,25 @@ src/
 - Dependencias en una sola dirección: `users ← authorization ← auth` y `movies ← movies-sync ← swapi`. `common` y `database` no conocen el dominio.
 - La sincronización depende de un **puerto** (`MoviesSource`); SWAPI es un adapter intercambiable, y en los tests se usa un fake.
 - La lógica crítica son **funciones puras** (el plan de sincronización), testeables sin base ni red.
+
+### Inversión de control e inyección de dependencias
+
+**Inversión de control:** la aplicación no crea sus objetos ni decide cuándo se ejecutan. Lo hace Nest: arma cada clase con sus dependencias, corre los guards, interceptores y filtros en cada request, y llama a los hooks de arranque (`onApplicationBootstrap`). Cada clase **declara lo que necesita en el constructor** y recibe instancias ya construidas, así que no sabe cómo se crean ni con qué implementación concreta.
+
+Dónde se usa, y para qué:
+
+| Caso | Cómo | Qué se gana |
+|---|---|---|
+| **Fuente de películas** | `MoviesSyncService` depende de la clase abstracta `MoviesSource` (el puerto). `SwapiModule` registra `SwapiClient` con `{ provide: MoviesSource, useFactory }` | **Inversión de dependencias:** el puerto vive en `movies-sync` (quien lo usa) y `swapi` lo implementa, no al revés. Los e2e cambian SWAPI por un fake con `overrideProvider(MoviesSource)`, y otra fuente sería otro adapter |
+| **Permisos por rol** | `PermissionsGuard` depende de `PermissionsProvider`. `AuthorizationModule` lo resuelve con `{ provide: PermissionsProvider, useExisting: RolePermissionsCache }` | El guard no sabe si los permisos vienen de la base, de una caché o de otro servicio |
+| **Guards globales** | `APP_GUARD` registra rate limit → JWT → permisos para toda la app | Los controllers no tienen que acordarse de protegerse: todo cerrado por defecto |
+| **Easter egg** | `APP_INTERCEPTOR` registra `ForceCommentaryInterceptor` desde su propio módulo | Cambia la respuesta de `movies` **sin que `movies` lo sepa**. Se quita sacando el módulo |
+| **Caché de usuarios** | `UserAuthCache` recibe el token `CACHE_MANAGER`; el store se elige en `AuthModule` | Pasar a Redis es cambiar el store, sin tocar `UserAuthCache` |
+| **Configuración** | Todo lee de `AppConfigService`, un wrapper tipado de `ConfigService` | Un solo lugar con las variables validadas; en los tests se reemplaza por un objeto simple |
+| **Acceso a datos** | Los repositorios reciben `Repository<Entity>` con `@InjectRepository` y `DataSource` con `@InjectDataSource` | Los services dependen de repositorios propios, que en los tests unitarios se mockean con `useValue` |
+| **Crons** | La sincronización y HoloNet reciben `SchedulerRegistry` y registran sus jobs en runtime | La expresión del cron sale de la configuración, y se puede desactivar |
+
+Fuera del contenedor, las dependencias **no deterministas se pasan por parámetro**: el reloj de `SnapshotCache`, la espera entre reintentos de `SwapiClient` y el azar de HoloNet. Así los tests controlan el tiempo y el azar sin esperas reales ni resultados aleatorios.
 
 | ADR | Tema |
 |---|---|
