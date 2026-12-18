@@ -8,7 +8,7 @@
 
 **Motivación:**
 - El dominio es estructurado y relacional: usuarios con un rol y películas con un esquema fijo.
-- La sincronización con SWAPI necesita ser idempotente: una restricción `UNIQUE` sobre el identificador de SWAPI permite hacer upserts (`INSERT ... ON CONFLICT DO UPDATE`) sin duplicados.
+- La sincronización con SWAPI necesita ser idempotente: una restricción `UNIQUE` sobre el identificador de SWAPI garantiza en la propia base que una misma película nunca se importe dos veces (cómo se aplican los cambios se define en el [ADR 0003](0003-sincronizacion-swapi.md)).
 - La integridad la garantiza la propia base (email único, claves foráneas, `NOT NULL`), como complemento de las validaciones de la capa de aplicación.
 - Los datos semiestructurados de SWAPI (listas de URLs) se pueden guardar en `text[]`/`jsonb` si hiciera falta.
 - TypeORM es la integración documentada oficialmente por NestJS, con entidades por decoradores, repositorios inyectables (fáciles de mockear en tests) y migraciones.
@@ -17,7 +17,7 @@
 - *MongoDB:* conviene para guardar documentos de SWAPI sin modelar, pero no aporta ventajas a un CRUD con roles y restricciones de unicidad.
 - *Prisma:* muy buena experiencia de desarrollo, pero su integración con Nest no es nativa y suma configuración sin beneficios concretos para este alcance.
 
-**Lineamientos:** se usan migraciones (no `synchronize: true`) y seeds para los roles, el catálogo de permisos y el usuario administrador.
+**Lineamientos:** el esquema, los roles y el catálogo de permisos se cargan con migraciones (no `synchronize: true`). El usuario administrador se crea con un seed al arrancar, porque sus credenciales vienen del `.env`.
 
 ## 2. Esquema de usuarios y autorización
 
@@ -30,7 +30,7 @@ users ──role_id (FK, N:1)──> roles ──N:M──> permissions
 | columna | tipo | notas |
 |---|---|---|
 | id | uuid PK | |
-| name | varchar UNIQUE | `ADMIN`, `REGULAR` |
+| name | varchar UNIQUE | `ADMIN`, `REGULAR` (y `JEDI`, `SITH`, ver [ADR 0005](0005-easter-eggs.md)) |
 | description | varchar NULL | |
 | created_at / updated_at | timestamptz | |
 
@@ -51,8 +51,8 @@ users ──role_id (FK, N:1)──> roles ──N:M──> permissions
 | columna | tipo | notas |
 |---|---|---|
 | id | uuid PK | |
-| email | varchar UNIQUE | normalizado a minúsculas |
-| password | varchar | hash bcrypt, nunca se expone |
+| email | varchar | normalizado a minúsculas; único por `UNIQUE (LOWER(email))` |
+| password_hash | varchar | hash scrypt (`scrypt$<costo>$<salt>$<hash>`), nunca se expone |
 | role_id | uuid FK → roles, `NOT NULL` | `ON DELETE RESTRICT`: no se puede borrar un rol con usuarios asignados |
 | created_at / updated_at | timestamptz | |
 
@@ -89,7 +89,7 @@ Con este volumen de datos, los índices no cambian el rendimiento. Se agregan po
 - **`external_id` único, con una sola fuente:** la restricción `UNIQUE (external_id)` es válida **porque SWAPI es la única fuente externa**. Un id externo solo es único dentro de su fuente: si se agregara otra, se incorporaría una columna `external_source` con `UNIQUE (external_source, external_id)` y un `CHECK` que exija que ambas columnas sean `NULL` o que ambas tengan valor.
 - La restricción `UNIQUE` abarca **todas las filas, incluidas las borradas**, para que una película borrada no pueda volver a crearse con el mismo `external_id`. Postgres admite varios `NULL` en un `UNIQUE`, así que las películas creadas a mano no chocan entre sí.
 - Quedan fuera del modelo las listas de URLs que devuelve SWAPI (`characters`, `planets`, `starships`, etc.), porque no aportan a la gestión de películas.
-- Los índices del listado (paginación, orden, filtros) se definirán junto con ese endpoint.
+- El listado se sirve desde la caché en memoria ([ADR 0002](0002-cache-en-memoria.md)) y no tiene paginación ni filtros, así que no hay índices para él. Si se agregaran, se definirían junto con esa consulta.
 
 ---
 
@@ -101,7 +101,7 @@ Un `PermissionsGuard` toma el usuario autenticado, resuelve los permisos de su r
 
 **Qué es fijo y qué es editable:**
 - El **catálogo de permisos** lo define el código (cada permiso corresponde a un endpoint que lo chequea) y se carga por seed/migración. Agregar un permiso implica agregar un endpoint, y por lo tanto un deploy.
-- Los **roles** `ADMIN` y `REGULAR` se cargan por seed.
+- Los **roles** `ADMIN` y `REGULAR` se cargan por migración (`JEDI` y `SITH` también, ver [ADR 0005](0005-easter-eggs.md)).
 - Lo editable en runtime es **qué permisos tiene cada rol** y **qué rol tiene cada usuario**.
 - **Por ahora no hay API** para crear roles ni asignar permisos: los cambios se hacen directamente en la base. Queda como evolución natural del diseño.
 

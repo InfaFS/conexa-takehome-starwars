@@ -1,7 +1,5 @@
 # ADR 0002: Caché en memoria (películas y autorización)
 
-**Estado:** aceptada
-
 ## Contexto
 
 - **Autorización:** cada request autenticado necesita saber si el usuario sigue existiendo, qué rol tiene y qué permisos tiene ese rol (ver [ADR 0001](0001-base-de-datos.md)). Esos datos viven en la base y, como no hay API de gestión, se cambian **directamente en la base**: la aplicación no se entera de esos cambios.
@@ -41,6 +39,7 @@ Los TTL se configuran por variables de entorno (`MOVIES_CACHE_TTL`, `AUTH_CACHE_
 
 - **Carga inicial** al arrancar la aplicación (`onApplicationBootstrap`), para no empezar con el catálogo vacío.
 - Solo contiene películas **no borradas** (`deleted_at IS NULL`).
+- **Detalle que no está en el snapshot:** se consulta la base por id y, si existe, se incorpora. Cubre una película insertada directamente en la base antes de que venza el TTL.
 - **Crear, editar o borrar (write-through):** cuando la base confirma la escritura, se actualiza o elimina **esa entrada** con el dato que devolvió la base, y se incrementa la versión. **El mapa se toca solo después de que la base confirma**: si la escritura falla, la caché no cambia.
 - **Sincronización con SWAPI:** al terminar, recarga completa, porque pueden cambiar varias películas a la vez.
 - **TTL con *stale-while-revalidate*:** cuando vence, el request se responde con el snapshot actual y la recarga corre en segundo plano, así ningún request espera la query. El TTL solo existe para incorporar los cambios hechos directamente en la base; los que pasan por la API ya se reflejan en el momento.
@@ -66,7 +65,7 @@ El store por defecto de `cache-manager` (un `Map` de Keyv) **no tiene límite de
 
 Así la memoria queda acotada por tamaño y por tiempo. Si los usuarios *activos a la vez* superaran el máximo, habría más consultas a la base, pero la memoria no crecería. `UserAuthCache` solo usa la API de `cache-manager`, así que cambiar el store, por ejemplo a Redis con `@keyv/redis`, no lo toca.
 
-Con las cachés cargadas, ni la autorización ni la lectura de películas consultan la base.
+Con las cachés cargadas, ni la autorización ni la lectura de películas consultan la base. La única excepción es el detalle de un id que no está en el snapshot (por ejemplo, uno inexistente, que termina en `404`).
 
 ## Riesgo aceptado
 

@@ -1,7 +1,5 @@
 # ADR 0003: Sincronización de películas con SWAPI
 
-**Estado:** aceptada
-
 ## Contexto
 
 La API mantiene su propio catálogo de películas en Postgres (ver [ADR 0001](0001-base-de-datos.md)). SWAPI (`https://www.swapi.tech/api/films`) es una **fuente externa de solo lectura**: la API nunca funciona como proxy, y SWAPI solo se consulta durante la sincronización. Así el catálogo sigue disponible aunque SWAPI esté caído o lento.
@@ -42,7 +40,7 @@ Las películas creadas por un admin (`external_id = NULL`) nunca son alcanzadas 
 
 1. Se obtienen todas las películas de SWAPI con un único request a `/api/films`, que ya devuelve las propiedades completas.
 2. Se **valida la forma de la respuesta**. Si no tiene la forma esperada, se aborta la sincronización completa, sin importar datos parciales.
-3. Se buscan en la base todas las filas cuyo `external_id` aparezca en la respuesta, **incluidas las borradas**.
+3. Se leen de la base todas las películas con `external_id` (las que vinieron de SWAPI), **incluidas las borradas**. Con ellas se calcula también `missingInSource`.
 4. La diferencia (qué crear, qué actualizar, qué ignorar) se calcula **en memoria, con una función pura**. Esto permite testear con tests unitarios toda la lógica de decisión sin depender de la base ni de SWAPI.
 5. Los cambios se aplican **en una sola transacción**: la sincronización se aplica completa o no se aplica.
 6. Al confirmarse la transacción, se **recarga la caché de películas** (ver [ADR 0002](0002-cache-en-memoria.md)).
@@ -60,9 +58,10 @@ El resumen informa **lo que realmente se aplicó, no lo planificado**. Si una pe
 ### Disparadores
 
 - **Endpoint `POST /movies/sync`**, protegido con el permiso `movies:sync`.
-- **Cron** (`@nestjs/schedule`), con la expresión configurable por variable de entorno y la opción de desactivarlo.
+- **Cron** (`@nestjs/schedule`, en UTC): expresión configurable con `SYNC_CRON` (por defecto `0 3 * * *`) y desactivable con `SYNC_CRON_ENABLED`.
+- **Al arrancar**, con `SYNC_ON_STARTUP=true`: corre en segundo plano, así el arranque no espera a SWAPI.
 
-Ambos invocan el mismo `MoviesSyncService`: el controller y el cron solo son formas distintas de dispararlo.
+Los tres invocan el mismo `MoviesSyncService`: el controller, el cron y el arranque solo son formas distintas de dispararlo.
 
 ### Concurrencia
 
@@ -70,8 +69,8 @@ Solo puede haber una sincronización en curso. Como la aplicación corre en una 
 
 ### Resiliencia frente a SWAPI
 
-- **Timeout** en el request.
-- **Reintentos** acotados (2 o 3) con backoff exponencial ante errores de red o respuestas `5xx`.
+- **Timeout** en el request (`SWAPI_TIMEOUT_MS`, 10 s por defecto).
+- **Reintentos** acotados (`SWAPI_RETRIES`, 2 por defecto) con backoff exponencial (500 ms, 1 s, …) ante errores de red, timeouts, `5xx` o `429`. Otros `4xx` no se reintentan.
 - Si SWAPI sigue fallando o la respuesta es inválida, la sincronización se aborta sin modificar nada: el endpoint responde `502 Bad Gateway` y el cron registra el error. El resto de la aplicación no se ve afectado.
 
 ## Alternativas consideradas

@@ -1,10 +1,8 @@
 # ADR 0005: Easter eggs (HoloNet y comentarios Jedi/Sith)
 
-**Estado:** aceptada
-
 ## Contexto
 
-La consigna invita a ser creativo. Queríamos sumar algo divertido que además mostrara decisiones de diseño: extender el comportamiento **sin modificar el núcleo** (`movies`), aprovechar el modelo de permisos en la base y poder quitarlo sacando un módulo.
+La consigna invita a ser creativo, asi que decidí extender el comportamiento **sin modificar el núcleo** (`movies`), aprovechar el modelo de permisos en la base y poder quitarlo sacando un módulo.
 
 ## Decisión
 
