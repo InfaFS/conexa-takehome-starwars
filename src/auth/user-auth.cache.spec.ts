@@ -1,7 +1,7 @@
 import { createCache } from 'cache-manager';
 import type { AppConfigService } from '../config/app-config.service.js';
 import type { UsersRepository } from '../users/users.repository.js';
-import { UserAuthCache } from './user-auth.cache.js';
+import { createUserAuthStore, UserAuthCache } from './user-auth.cache.js';
 
 const luke = {
   id: 'u1',
@@ -71,5 +71,27 @@ describe('UserAuthCache', () => {
       configWithTtl(60),
     );
     await expect(cache.get('u1')).rejects.toThrow('db caída');
+  });
+
+  it('con el store acotado, descarta al usuario menos usado al superar el máximo', async () => {
+    users.findById.mockImplementation((id: string) =>
+      Promise.resolve({ ...luke, id }),
+    );
+    const cache = new UserAuthCache(
+      createCache({ stores: [createUserAuthStore(2)] }),
+      users as unknown as UsersRepository,
+      configWithTtl(60),
+    );
+    await cache.get('u1');
+    await cache.get('u2');
+    await cache.get('u1'); // u1 pasa a ser el más reciente
+    await cache.get('u3'); // supera el máximo: sale u2
+    users.findById.mockClear();
+
+    await cache.get('u1');
+    await cache.get('u3');
+    expect(users.findById).not.toHaveBeenCalled();
+    await cache.get('u2');
+    expect(users.findById).toHaveBeenCalledExactlyOnceWith('u2');
   });
 });

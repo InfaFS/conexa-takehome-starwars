@@ -46,7 +46,7 @@ export class AuthController {
   @Throttle(authThrottle)
   @ApiOperation({
     summary: 'Registrar un usuario',
-    description: 'Crea un usuario con el rol por defecto (REGULAR).',
+    description: 'Crea un usuario con el rol REGULAR.',
   })
   @ApiCreatedResponse({ type: SignupResponseDto })
   @ApiErrorResponse({

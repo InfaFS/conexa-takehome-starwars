@@ -31,10 +31,6 @@ export class RolesRepository {
     return map;
   }
 
-  findDefault(): Promise<RoleEntity | null> {
-    return this.roles.findOne({ where: { isDefault: true } });
-  }
-
   findByName(name: string): Promise<RoleEntity | null> {
     return this.roles.findOne({ where: { name } });
   }

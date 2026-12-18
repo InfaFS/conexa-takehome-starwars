@@ -13,6 +13,7 @@ describe('validateEnv', () => {
       SYNC_ON_STARTUP: true,
       SYNC_CRON_ENABLED: true,
       AUTH_CACHE_TTL: 60,
+      AUTH_CACHE_MAX_USERS: 10_000,
       JWT_EXPIRES_IN: '1h',
     });
   });

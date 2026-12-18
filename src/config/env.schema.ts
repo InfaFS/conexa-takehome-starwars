@@ -37,6 +37,8 @@ export const envSchema = z.object({
 
   /** TTL en segundos de la caché de autorización. 0 la desactiva (ADR 0002). */
   AUTH_CACHE_TTL: z.coerce.number().int().min(0).default(60),
+  /** Máximo de usuarios en la caché de autorización; descarta el menos usado (ADR 0002). */
+  AUTH_CACHE_MAX_USERS: z.coerce.number().int().positive().default(10_000),
   /** TTL en segundos de la caché de películas (ADR 0002). */
   MOVIES_CACHE_TTL: z.coerce.number().int().min(1).default(300),
 

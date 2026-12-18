@@ -12,15 +12,9 @@ export class InitialSchema1734400000000 implements MigrationInterface {
         id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
         name        varchar NOT NULL UNIQUE,
         description varchar NULL,
-        is_default  boolean NOT NULL DEFAULT false,
         created_at  timestamptz NOT NULL DEFAULT now(),
         updated_at  timestamptz NOT NULL DEFAULT now()
       )`);
-    // Solo un rol puede ser el asignado por defecto en el sign-up.
-    await queryRunner.query(
-      `CREATE UNIQUE INDEX roles_single_default_idx ON roles (is_default) WHERE is_default`,
-    );
-
     await queryRunner.query(`
       CREATE TABLE permissions (
         id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),

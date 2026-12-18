@@ -10,9 +10,9 @@ export class AddForceRoles1734400000003 implements MigrationInterface {
 
   async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
-      INSERT INTO roles (name, description, is_default) VALUES
-        ('JEDI', 'Easter egg: lee la saga con comentarios Jedi', false),
-        ('SITH', 'Easter egg: lee la saga con comentarios Sith', false)`);
+      INSERT INTO roles (name, description) VALUES
+        ('JEDI', 'Easter egg: lee la saga con comentarios Jedi'),
+        ('SITH', 'Easter egg: lee la saga con comentarios Sith')`);
     await queryRunner.query(`
       INSERT INTO permissions (code, description) VALUES
         ('movies:jedi-commentary', 'Easter egg: listado y detalle con comentarios Jedi'),

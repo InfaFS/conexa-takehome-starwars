@@ -3,7 +3,7 @@
     "paths": {
         "/auth/signup": {
             "post": {
-                "description": "Crea un usuario con el rol por defecto (REGULAR).",
+                "description": "Crea un usuario con el rol REGULAR.",
                 "operationId": "AuthController_signup",
                 "parameters": [],
                 "requestBody": {

@@ -20,10 +20,6 @@ export class RoleEntity {
   @Column({ type: 'varchar', nullable: true })
   description: string | null;
 
-  /** Rol asignado en el sign-up. Solo un rol puede tenerlo en `true`. */
-  @Column({ name: 'is_default', type: 'boolean', default: false })
-  isDefault: boolean;
-
   @ManyToMany(() => PermissionEntity)
   @JoinTable({
     name: 'role_permissions',

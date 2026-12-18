@@ -6,44 +6,42 @@ API REST en **NestJS** para gestionar un catálogo de películas, con datos sinc
 
 ---
 
-## Inicio rápido
+## Qué levanta
 
-Requisitos: **Docker** con Docker Compose y **make**. Node solo hace falta para desarrollar fuera de Docker.
+Todo corre en Docker:
 
-```bash
-make up      # crea el .env, construye la imagen y levanta API + Postgres + Adminer
-```
+| Parte | Dónde | Qué es |
+|---|---|---|
+| **API** | http://localhost:3000 | La aplicación NestJS |
+| **Swagger** | **http://localhost:3000/docs** | Documentación interactiva: se pueden probar todos los endpoints desde el navegador |
+| **Contrato OpenAPI** | http://localhost:3000/docs-json · [`docs/openapi.json`](docs/openapi.json) | La especificación de la API en JSON, importable en Postman |
+| **Base de datos** | `localhost:5432` | PostgreSQL 17 en un contenedor, con los datos en un volumen. Usuario, contraseña y base: `starwars` |
+| **Adminer** | http://localhost:8080 | Cliente web de la base, para ver los datos o cambiar roles y permisos en runtime. Servidor `db`, usuario, contraseña y base `starwars` |
 
-| Servicio | URL |
-|---|---|
-| API | http://localhost:3000 |
-| **Swagger (documentación)** | **http://localhost:3000/docs** |
-| Contrato OpenAPI (JSON) | http://localhost:3000/docs-json · también en [`docs/openapi.json`](docs/openapi.json), importable en Postman |
-| Adminer (cliente web de la base) | http://localhost:8080. Servidor `db`, usuario/contraseña/base `starwars` |
+---
 
-Al arrancar, la API:
+## Al arrancar
+
+La API:
 1. aplica las migraciones (esquema, roles y permisos),
 2. crea el **usuario administrador** definido en el `.env`,
 3. **sincroniza las películas de SWAPI** en segundo plano, así que el catálogo no arranca vacío.
 
 **Credenciales del admin** (de `.env.example`): `admin@starwars.com` / `Admin12345!`
 
-Otros comandos (`make help` muestra la lista completa):
-
-| Comando | Qué hace |
-|---|---|
-| `make up` / `make down` | Levanta / baja el entorno (los datos se conservan) |
-| `make logs` | Logs de la API |
-| `make clean` | Baja todo y **borra los datos** |
-| `make test` | Lint + tests unitarios + e2e, **todo dentro de Docker** |
-| `make test-unit` / `make test-e2e` / `make test-cov` | Tests con Node local (los e2e levantan un Postgres efímero) |
-| `make dev` | Postgres en Docker y la API local en modo watch |
-| `make psql` | Consola SQL en la base |
-| `make openapi` | Regenera `docs/openapi.json` |
-
 ---
 
 ## Cómo probarla
+
+Requisitos: **Docker** con Docker Compose y **make**.
+
+| Comando | Qué hace |
+|---|---|
+| `make up` | Crea el `.env` si no existe, construye la imagen y levanta API + Postgres + Adminer |
+| `make down` | Baja todo y **borra los datos** |
+| `make restart` | Reinicia el entorno conservando los datos |
+| `make logs` | Logs de la API |
+| `make test` | Lint + tests unitarios + e2e |
 
 ### Con Swagger
 1. Abrir http://localhost:3000/docs.
@@ -98,7 +96,7 @@ Los errores siempre tienen el mismo formato:
 ## Autenticación y autorización
 
 - **JWT** (HS256) que lleva **solo el id del usuario**. En cada request se resuelven el usuario actual, su rol y los permisos de ese rol, así que cambiarle el rol a alguien o eliminarlo tiene efecto sin esperar a que venza el token.
-- **Permisos, no roles:** los endpoints exigen permisos (`@RequirePermissions('movies:create')`), y la asignación de permisos a cada rol vive en la base (`role_permissions`). Para **cambiar accesos en runtime, sin redeploy**, alcanza con editar esa tabla, por ejemplo desde Adminer o con `make psql`:
+- **Permisos, no roles:** los endpoints exigen permisos (`@RequirePermissions('movies:create')`), y la asignación de permisos a cada rol vive en la base (`role_permissions`). Para **cambiar accesos en runtime, sin redeploy**, alcanza con editar esa tabla, por ejemplo desde Adminer:
 
   ```sql
   -- Darle al admin acceso al detalle de las películas
@@ -134,7 +132,7 @@ El endpoint devuelve un resumen de lo que realmente se aplicó:
 
 ## Easter eggs 🥚
 
-La consigna pedía ser creativo ([ADR 0005](docs/adr/0005-easter-eggs.md)). Ninguno de los dos modifica el módulo `movies`.
+([ADR 0005](docs/adr/0005-easter-eggs.md)). Ninguno de los dos modifica el módulo `movies`.
 
 **Comentarios Jedi y Sith.** Hay dos roles más, `JEDI` y `SITH`. Leen como un `REGULAR` y además tienen el permiso `movies:jedi-commentary` o `movies:sith-commentary`. Con uno de esos permisos, `GET /movies` y `GET /movies/:id` **no usan la base**: devuelven la saga completa (9 episodios) desde memoria, con un campo `comment` en el tono de la facción.
 
@@ -152,7 +150,7 @@ La consigna pedía ser creativo ([ADR 0005](docs/adr/0005-easter-eggs.md)). Ning
 
 Lo decide un **interceptor** (`ForceCommentaryInterceptor`) que mira el **permiso**, no el rol, después de que corren los guards. Si a `REGULAR` le das `movies:sith-commentary` desde la base, todos los regulares ven la versión Sith. Si alguien tiene los dos permisos, gana Sith.
 
-**HoloNet.** Tres crons loguean transmisiones de la saga con el contexto `HoloNet`: trilogía original (cada 15 min), precuelas (cada 20 min) y era Disney (cada hora, con la opinión editorial de que no es lo mismo). Al arrancar se emite una, para verla sin esperar: `make logs`.
+**HoloNet.** Tres crons loguean transmisiones de la saga con el contexto `HoloNet`: trilogía original (cada 15 min), precuelas (cada 20 min) y era Disney (cada hora, con opiniones un tanto controversiales :P). Al arrancar se emite una, para verla sin esperar: `make logs`.
 
 ---
 
@@ -213,6 +211,7 @@ Todas las variables están en [`.env.example`](.env.example) (`make up` lo copia
 | `JWT_EXPIRES_IN` | `1h` | Vigencia del token |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | — | Admin creado al arrancar, si no existe |
 | `AUTH_CACHE_TTL` | `60` | TTL (s) de la caché de autorización; `0` la desactiva |
+| `AUTH_CACHE_MAX_USERS` | `10000` | Máximo de usuarios en la caché de autorización (LRU) |
 | `MOVIES_CACHE_TTL` | `300` | TTL (s) de la caché de películas |
 | `SYNC_CRON_ENABLED` / `SYNC_CRON` | `true` / `0 3 * * *` | Cron de sincronización (UTC) |
 | `SYNC_ON_STARTUP` | `false` (`true` en el `.env.example`) | Sincronizar al arrancar |
@@ -227,4 +226,4 @@ Todas las variables están en [`.env.example`](.env.example) (`make up` lo copia
 - **Listado de películas:** requiere estar autenticado (permiso `movies:list`, que tienen ambos roles).
 - **Un rol por usuario.** El signup siempre asigna `REGULAR`; el primer admin sale del seed.
 - **Una sola instancia:** las cachés, el lock del sync y el cron viven en memoria. Los ADR describen qué cambiaría con varias instancias.
-- **Por ahora no hay API** para gestionar roles y permisos ni para restaurar películas borradas: se hace directamente en la base.
+- **Por ahora no hay API** para gestionar roles y permisos ni para restaurar películas borradas: se hace directamente en la base con sus trade offs correspondientes.

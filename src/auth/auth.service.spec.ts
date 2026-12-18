@@ -18,7 +18,7 @@ const luke = {
 
 describe('AuthService', () => {
   const users = { create: vi.fn(), findCredentialsByEmail: vi.fn() };
-  const roles = { findDefault: vi.fn() };
+  const roles = { findByName: vi.fn() };
   const permissions = { getPermissionsForRole: vi.fn() };
   const hasher = { hash: vi.fn(), verify: vi.fn() };
   const jwt = new JwtService({ secret: SECRET });
@@ -27,7 +27,7 @@ describe('AuthService', () => {
   beforeEach(async () => {
     vi.resetAllMocks();
     hasher.hash.mockResolvedValue('scrypt$hash');
-    roles.findDefault.mockResolvedValue({ id: 'r-regular', name: 'REGULAR' });
+    roles.findByName.mockResolvedValue({ id: 'r-regular', name: 'REGULAR' });
     const moduleRef = await Test.createTestingModule({
       providers: [
         AuthService,
@@ -43,9 +43,10 @@ describe('AuthService', () => {
   });
 
   describe('signup', () => {
-    it('crea el usuario con el rol por defecto y la contraseña hasheada', async () => {
+    it('crea el usuario con el rol REGULAR y la contraseña hasheada', async () => {
       users.create.mockResolvedValue({ ...luke, createdAt: new Date(0) });
       const result = await service.signup('luke@rebellion.org', 'MayTheForce1');
+      expect(roles.findByName).toHaveBeenCalledWith('REGULAR');
       expect(users.create).toHaveBeenCalledWith(
         'luke@rebellion.org',
         'scrypt$hash',

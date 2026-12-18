@@ -1,9 +1,23 @@
+import { createKeyv } from '@cacheable/memory';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Inject, Injectable } from '@nestjs/common';
 import type { Cache } from 'cache-manager';
 import type { AuthenticatedUser } from '../users/authenticated-user.js';
 import { AppConfigService } from '../config/app-config.service.js';
 import { UsersRepository } from '../users/users.repository.js';
+
+/** Cada cuánto se barren las entradas vencidas que nadie volvió a pedir. */
+const EXPIRED_SWEEP_MS = 60_000;
+
+/**
+ * Store en memoria acotado para `CacheModule` (ADR 0002): LRU con un máximo de
+ * usuarios y barrido periódico de vencidas, así la caché no crece con cada
+ * usuario distinto que pasó por la API. Para varias instancias, se reemplaza
+ * por un store de Redis sin tocar `UserAuthCache`.
+ */
+export function createUserAuthStore(maxUsers: number) {
+  return createKeyv({ lruSize: maxUsers, checkInterval: EXPIRED_SWEEP_MS });
+}
 
 /**
  * Usuario → rol, cacheado por clave con TTL (ADR 0002). Así, si en la base

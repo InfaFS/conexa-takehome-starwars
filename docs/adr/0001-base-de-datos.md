@@ -32,7 +32,6 @@ users ──role_id (FK, N:1)──> roles ──N:M──> permissions
 | id | uuid PK | |
 | name | varchar UNIQUE | `ADMIN`, `REGULAR` |
 | description | varchar NULL | |
-| is_default | boolean | rol asignado en el sign-up (`REGULAR`); solo uno en `true` |
 | created_at / updated_at | timestamptz | |
 
 **permissions**
@@ -108,7 +107,7 @@ Un `PermissionsGuard` toma el usuario autenticado, resuelve los permisos de su r
 
 **Otros lineamientos:**
 - Un permiso también puede controlar **qué datos se muestran**, no solo qué endpoints se usan. `movies:sync-metadata` (asignado a ADMIN) agrega `externalId` y `syncLocked` a cada ítem del listado de películas. El `PermissionsGuard` deja los permisos ya resueltos en el request (`@CurrentPermissions()`), así que el handler no los vuelve a consultar.
-- El sign-up siempre asigna el rol marcado como `is_default` (`REGULAR`); nadie puede registrarse como admin. El primer `ADMIN` se crea por seed.
+- El sign-up siempre asigna el rol `REGULAR`, buscado por nombre; nadie puede registrarse como admin. El primer `ADMIN` se crea por seed.
 
 **Alternativas consideradas:**
 - *Roles puros (`@Roles(ADMIN)`):* más simple, pero acopla la regla de negocio a cada endpoint.

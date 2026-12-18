@@ -4,6 +4,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { Role } from '../authorization/permissions.js';
 import { PermissionsProvider } from '../authorization/permissions.provider.js';
 import { RolesRepository } from '../authorization/roles.repository.js';
 import { PasswordHasher } from './password-hasher.js';
@@ -31,12 +32,12 @@ export class AuthService {
     private readonly config: AppConfigService,
   ) {}
 
-  /** Registra un usuario con el rol por defecto (REGULAR). Nadie puede registrarse como admin. */
+  /** Registra un usuario con el rol REGULAR. Nadie puede registrarse como admin. */
   async signup(email: string, password: string): Promise<SignupResponseDto> {
-    const role = await this.roles.findDefault();
+    const role = await this.roles.findByName(Role.Regular);
     if (!role) {
       throw new InternalServerErrorException(
-        'No hay un rol por defecto configurado',
+        `No existe el rol ${Role.Regular}`,
       );
     }
     const user = await this.users.create(

@@ -12,9 +12,9 @@ export class SeedRolesAndPermissions1734400000001 implements MigrationInterface 
 
   async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`
-      INSERT INTO roles (name, description, is_default) VALUES
-        ('ADMIN',   'Administrador: gestiona el catálogo de películas', false),
-        ('REGULAR', 'Usuario regular: consulta películas',              true)`);
+      INSERT INTO roles (name, description) VALUES
+        ('ADMIN',   'Administrador: gestiona el catálogo de películas'),
+        ('REGULAR', 'Usuario regular: consulta películas')`);
 
     await queryRunner.query(`
       INSERT INTO permissions (code, description) VALUES

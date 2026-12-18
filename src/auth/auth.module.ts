@@ -10,13 +10,18 @@ import { AdminSeeder } from './admin.seeder.js';
 import { UserSeeder } from './user-seeder.js';
 import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
-import { UserAuthCache } from './user-auth.cache.js';
+import { createUserAuthStore, UserAuthCache } from './user-auth.cache.js';
 
 @Module({
   imports: [
     UsersModule,
     AuthorizationModule,
-    CacheModule.register(),
+    CacheModule.registerAsync({
+      inject: [AppConfigService],
+      useFactory: (config: AppConfigService) => ({
+        stores: createUserAuthStore(config.get('AUTH_CACHE_MAX_USERS')),
+      }),
+    }),
     JwtModule.registerAsync({
       inject: [AppConfigService],
       useFactory: (config: AppConfigService) => ({

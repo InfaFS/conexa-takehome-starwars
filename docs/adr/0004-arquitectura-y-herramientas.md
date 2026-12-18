@@ -95,7 +95,7 @@ Los guards son globales (`APP_GUARD`) y se ejecutan en este orden: rate limit �
 | `adminer` | interfaz web para la base, útil para cambiar roles y permisos en runtime (ADR 0001) |
 | `db-test` | PostgreSQL efímero (en `tmpfs`) para los e2e, en un perfil aparte |
 
-El `Makefile` es el punto de entrada para el día a día (`make help` lista todo): levantar y bajar el entorno, ver logs, correr los tests unitarios y e2e, lint y limpiar.
+El `Makefile` es el punto de entrada para el día a día, con cinco comandos: `up`, `down` (baja y borra los datos), `restart`, `logs` y `test` (lint, unitarios y e2e dentro de Docker).
 
 ### Datos iniciales
 

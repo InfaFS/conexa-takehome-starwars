@@ -33,13 +33,13 @@ Las películas y el mapa rol → permisos tienen la misma forma: un **catálogo 
 |---|---|---|---|---|
 | **Películas** | `SnapshotCache` (`Map<movieId, Movie>`) | *write-through* + versión | 5 min, *stale-while-revalidate* | se sigue sirviendo el snapshot anterior y se loguea el error |
 | **Rol → permisos** | `SnapshotCache` (`Map<roleId, Set<permissionCode>>`) | no hay API | 60 s, el request espera la recarga | `503`, *fail closed* |
-| **Usuario → rol** | `@nestjs/cache-manager`, una clave por usuario (`auth:user:{id}`) | no hay API | 60 s por clave | `503`, *fail closed* |
+| **Usuario → rol** | `@nestjs/cache-manager` con un store LRU acotado, una clave por usuario (`auth:user:{id}`) | no hay API | 60 s por clave | `503`, *fail closed* |
 
-Los TTL se configuran por variables de entorno (`MOVIES_CACHE_TTL`, `AUTH_CACHE_TTL`).
+Los TTL se configuran por variables de entorno (`MOVIES_CACHE_TTL`, `AUTH_CACHE_TTL`), y el máximo de usuarios cacheados con `AUTH_CACHE_MAX_USERS`.
 
 #### Películas
 
-- **Carga inicial** al arrancar la aplicación (`onModuleInit`), para no empezar con el catálogo vacío.
+- **Carga inicial** al arrancar la aplicación (`onApplicationBootstrap`), para no empezar con el catálogo vacío.
 - Solo contiene películas **no borradas** (`deleted_at IS NULL`).
 - **Crear, editar o borrar (write-through):** cuando la base confirma la escritura, se actualiza o elimina **esa entrada** con el dato que devolvió la base, y se incrementa la versión. **El mapa se toca solo después de que la base confirma**: si la escritura falla, la caché no cambia.
 - **Sincronización con SWAPI:** al terminar, recarga completa, porque pueden cambiar varias películas a la vez.
@@ -55,6 +55,17 @@ Los TTL se configuran por variables de entorno (`MOVIES_CACHE_TTL`, `AUTH_CACHE_
 - El JWT lleva **solo el `sub`** (id del usuario), nunca el rol ni los permisos. Así, un cambio en la base se aplica dentro del TTL y no recién cuando vence el token.
 - La caché está encapsulada en la implementación de `PermissionsProvider`: ni el guard ni los controllers saben que existe.
 
+#### Usuario → rol: caché por clave y acotada
+
+A diferencia de los roles, los usuarios **no** se cargan completos: la tabla puede crecer sin límite. Se cachea **por clave y bajo demanda**: un usuario entra recién cuando hace un request, y su entrada vence a los 60 s.
+
+El store por defecto de `cache-manager` (un `Map` de Keyv) **no tiene límite de tamaño** y solo borra una entrada vencida cuando alguien la vuelve a pedir: la entrada de un usuario que no volvió quedaría en memoria para siempre, y la caché crecería con cada usuario distinto que pasó por la API. Por eso se configura con el store en memoria de `@cacheable/memory`:
+
+- **LRU con máximo** (`AUTH_CACHE_MAX_USERS`, 10.000 por defecto): al superarlo se descarta el usuario usado hace más tiempo. Que un usuario salga de la caché solo cuesta una consulta a la base en su próximo request.
+- **Barrido periódico** (cada 60 s) de las entradas vencidas, aunque nadie las pida.
+
+Así la memoria queda acotada por tamaño y por tiempo. Si los usuarios *activos a la vez* superaran el máximo, habría más consultas a la base, pero la memoria no crecería. `UserAuthCache` solo usa la API de `cache-manager`, así que cambiar el store, por ejemplo a Redis con `@keyv/redis`, no lo toca.
+
 Con las cachés cargadas, ni la autorización ni la lectura de películas consultan la base.
 
 ## Riesgo aceptado
@@ -65,7 +76,8 @@ Como los cambios de roles y permisos se hacen directamente en la base, tardan **
 
 ## Supuestos
 
-- **Una sola instancia.** Con varias, cada una actualizaría solo su propio snapshot en las escrituras de películas y los snapshots quedarían desincronizados. Habría que pasar a una caché compartida (Redis) o invalidar entre instancias con pub/sub.
+- **Una sola instancia.** Con varias, cada una actualizaría solo su propio snapshot en las escrituras de películas y los snapshots quedarían desincronizados. Habría que pasar a una caché compartida (Redis) o invalidar entre instancias con pub/sub. Para la caché de usuarios alcanza con cambiar el store de `cache-manager`.
+- **La cantidad de roles es chica**, así que el mapa rol → permisos se guarda completo. Los usuarios no: van en una caché por clave, acotada por `AUTH_CACHE_MAX_USERS`.
 - **El catálogo de películas es chico.** Si llegara a miles de registros, mantenerlo completo en memoria dejaría de convenir, y habría que cachear por clave o paginar contra la base.
 
 ## Alternativas consideradas
